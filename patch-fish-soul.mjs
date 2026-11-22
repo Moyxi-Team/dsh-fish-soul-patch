@@ -774,6 +774,37 @@ function patchHunks({ tag, label, jsonName }) {
 	let up = 0;
 	for (const h of hunks) {
 		const rel = String(h.file ?? '').replace(/^lib\//, '');
+		// 整文件型补丁（h.create === true）：这个文件按设计就该由补丁生成，
+		// 不存在不是「插件版本不对」，直接用模板写出来。
+		if (h.create === true) {
+			const NEWTEXT = String(h.new ?? '');
+			const target = join(lib, rel);
+			if (existsSync(target)) {
+				const have = readFileSync(target, 'utf8');
+				if (sameText(have, NEWTEXT) || have.includes(String(h.marker ?? ''))) {
+					log(`  ＝ lib/${rel}：${h.title} 已经生成`);
+					skipped += 1;
+					note(h.id, 'ALREADY', h.title);
+				} else {
+					log(`  × lib/${rel}：${h.title} 文件在、内容却对不上（被手改过？）→ 不覆盖，按漂移报出来`);
+					drifted += 1;
+					note(h.id, 'DRIFT', h.title);
+				}
+				continue;
+			}
+			if (CHECK) {
+				changed += 1;
+				note(h.id, 'NEEDED', h.title);
+				log(`  [check] 会生成 lib/${rel}（${h.title}）`);
+				continue;
+			}
+			mkdirSync(dirname(target), { recursive: true });
+			writeFileSync(target, NEWTEXT, 'utf8');
+			log(`  ✚ lib/${rel}：${h.title} 已生成`);
+			changed += 1;
+			note(h.id, 'PATCHED', h.title);
+			continue;
+		}
 		if (!existsSync(join(lib, rel))) {
 			log(`  × 没有 lib/${rel}，插件版本可能太老 / 太新`);
 			failed += 1;
@@ -1307,6 +1338,15 @@ if (ONLY === '' || ONLY === 'sticker-action') patchShortAction();
 	// P31：嗓子的自我描述（嗓子哑 / 声音不舒服）说一次就出戏一次，所有语音指令分支统一拼上硬约束
 	if (ONLY === '' || ONLY === 'voice-noself')
 		patchHunks({ tag: 'P31 voice-noself', label: '语音 —— 统一禁提嗓子 / 声音 / 哑 / 不方便说话（VOICE_SELF_BAN）', jsonName: 'voice-noself-hunks.json' });
+	// P32：QQ 每轮失忆 —— 内存里的「最近几句」一重启就空、前文又被 compress 折叠成摘要，上下文静默退化成「persona + 这轮一句」
+	if (ONLY === '' || ONLY === 'ctx-recall')
+		patchHunks({ tag: 'P32 ctx-recall', label: '上下文兜底 —— 内存无上下文就从 chat-archive 回捞，且每轮注入最近 8 句原话（读不到落盘 ctx-fallback.log）', jsonName: 'ctx-recall-hunks.json' });
+	// P33：投影缓存体检 —— 上游 session_projcache 对 QQ 通道照常回写，但 turnOutline 的 prompt 恒空，缓存再好也还原不出对方原话；
+	// 这里把「缓存缺失 / 落后 / 不含原话」逐会话体检留痕，兜底恒由 P32 常开承担，保证缓存永远不重建也不会再失忆
+	if (ONLY === '' || ONLY === 'ctx-selfcheck')
+		patchHunks({ tag: 'P33 ctx-selfcheck', label: '投影缓存体检 —— 启动统计每条活跃 QQ 会话的缓存状态，缺失/无原话逐条落盘 projcache-selfcheck.log', jsonName: 'ctx-selfcheck-hunks.json' });
+	if (ONLY === '' || ONLY === 'addressing')
+		patchHunks({ tag: 'P34 addressing', label: '群消息「这话冲谁说的」判定 —— 拆成被点名通道与主动插话通道，@别人不再当成叫她（新增 lib/addressing.js）', jsonName: 'addressing-hunks.json' });
 	// P25：群设置页原来只列 QQ 群，微信群看不到群名、勾不了接话、群设定写了也不生效
 	if (ONLY === '' || ONLY === 'wechat-groupset')
 		patchHunks({ tag: 'P25 wechat-groupset', label: '群设置支持微信群 —— 群名 / 接话开关 / 群设定，设定也注进提示词', jsonName: 'wechat-groupset-hunks.json' });

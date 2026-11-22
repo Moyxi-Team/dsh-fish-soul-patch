@@ -1,0 +1,42 @@
+[
+  {
+    "id": "ctx-selfcheck-import",
+    "title": "投影缓存自检 —— index.js 补 statSync，体检要看缓存 mtime",
+    "file": "lib/index.js",
+    "marker": "[FS-CTX-SELFCHECK] 投影缓存自检要看 mtime",
+    "old": "import { mkdirSync, appendFileSync } from 'node:fs';",
+    "new": "import { mkdirSync, appendFileSync, statSync } from 'node:fs'; // [FS-CTX-SELFCHECK] 投影缓存自检要看 mtime"
+  },
+  {
+    "id": "ctx-selfcheck-fn",
+    "title": "投影缓存自检 —— 启动体检 + 每会话一次在位检查，问题逐条落盘（logs\\projcache-selfcheck.log）",
+    "file": "lib/index.js",
+    "marker": "[FS-CTX-SELFCHECK] 投影缓存只读自检",
+    "old": "\t/** 网关在把一批 QQ 消息 / 主动触发递进会话之前调用：登记本轮说话人、预取向量、取到期约定。 */",
+    "new": "\t// [FS-CTX-SELFCHECK] 投影缓存只读自检：session_projcache 由上游内核按会话生命周期回写，QQ 通道（private:<号>/group:<群号>）与桌面通道走同一套机制，不存在「只对 desktop 生效」的分支；\n\t// 但上游 turnOutline 只记助手回复、prompt 恒空 —— 缓存回写得再勤也还原不出「对方上一句原话」。所以这里只做体检留痕，兜底由 P32 负责。\n\tconst PROJCACHE_DIR = 'C:\\\\Users\\\\Administrator\\\\.dsh\\\\storages\\\\session_projcache\\\\sessions';\n\tfunction projcacheSelfCheck(phase = 'boot') {\n\t\tconst items = [];\n\t\ttry {\n\t\t\tconst rows = db.prepare(`SELECT channel, channel_id, session_id FROM chat_session WHERE status = 'active' AND channel IN ('qq', 'qq-group')`).all();\n\t\t\tfor (const r of rows) {\n\t\t\t\tconst it = { phase, channel: r.channel, channelId: r.channel_id, sessionId: r.session_id };\n\t\t\t\tconst p = `${PROJCACHE_DIR}\\\\${r.session_id}.json`;\n\t\t\t\ttry {\n\t\t\t\t\tconst st = statSync(p);\n\t\t\t\t\tit.cacheFile = 'ok';\n\t\t\t\t\tit.ageMin = Math.round((Date.now() - st.mtimeMs) / 60000);\n\t\t\t\t\tconst rec = JSON.parse(readFileSync(p, 'utf8'));\n\t\t\t\t\tconst val = rec?.record?.rows?.turnOutline ?? {};\n\t\t\t\t\tconst turns = Array.isArray(val?.val?.turns) ? val.val.turns : [];\n\t\t\t\t\tit.seq = val?.seq ?? null;\n\t\t\t\t\tit.turns = turns.length;\n\t\t\t\t\tit.promptMissing = turns.filter((t) => !t || String(t.prompt ?? '').trim() === '').length;\n\t\t\t\t\tit.verdict = turns.length > 0 && it.promptMissing === turns.length ? 'cache-has-no-user-text' : 'ok';\n\t\t\t\t} catch (e) {\n\t\t\t\t\tit.cacheFile = 'missing';\n\t\t\t\t\tit.verdict = 'no-projection-cache';\n\t\t\t\t\tit.reason = String(e?.code ?? e?.message ?? e);\n\t\t\t\t}\n\t\t\t\titems.push(it);\n\t\t\t}\n\t\t} catch (e) {\n\t\t\titems.push({ phase, verdict: 'selfcheck-failed', reason: String(e?.message ?? e) });\n\t\t}\n\t\ttry {\n\t\t\tmkdirSync(CTX_LOG_DIR, { recursive: true });\n\t\t\tappendFileSync(CTX_LOG_DIR + '\\\\projcache-selfcheck.log', JSON.stringify({ t: new Date().toISOString(), items }) + '\\n', 'utf8');\n\t\t} catch { /* 落盘失败不影响主流程 */ }\n\t\tfor (const it of items) {\n\t\t\tif (it.verdict === 'ok') continue;\n\t\t\ttry {\n\t\t\t\tlog('warn', `[FS-CTX-SELFCHECK] ${it.channelId ?? '?'}(${it.sessionId ?? '?'}) 投影缓存 ${it.verdict}${it.reason ? '：' + it.reason : ''}${it.turns ? ` turns=${it.turns} 其中无原话=${it.promptMissing}` : ''} —— 该会话每轮由 chat-archive 兜底注入最近原话`);\n\t\t\t} catch { /* 日志不在也不炸 */ }\n\t\t}\n\t\treturn items;\n\t}\n\t// 每条会话只查一次文件在位（不每轮 stat），缺失时把是哪条会话写进 ctx-fallback.log\n\tconst projcacheChecked = new Set();\n\tfunction projcacheSelfCheckOnce(sessionId, channelId) {\n\t\tconst key = `${sessionId ?? ''}|${channelId ?? ''}`;\n\t\tif (projcacheChecked.has(key)) return;\n\t\tprojcacheChecked.add(key);\n\t\ttry {\n\t\t\tif (!sessionId || !existsSync(`${PROJCACHE_DIR}\\\\${sessionId}.json`)) ctxLog(`[FS-CTX-SELFCHECK] 会话 ${channelId}(${sessionId}) 无投影缓存文件 —— 上游未回写，本会话全轮次由 chat-archive 兜底`);\n\t\t} catch { /* 忽略 */ }\n\t}\n\t/** 网关在把一批 QQ 消息 / 主动触发递进会话之前调用：登记本轮说话人、预取向量、取到期约定。 */"
+  },
+  {
+    "id": "ctx-selfcheck-boot",
+    "title": "投影缓存自检 —— 网关起来后跑一次 boot 体检",
+    "file": "lib/index.js",
+    "marker": "[FS-CTX-SELFCHECK] 启动即体检",
+    "old": "\ttestHooks.gateway = gateway;",
+    "new": "\ttestHooks.gateway = gateway;\n\t// [FS-CTX-SELFCHECK] 启动即体检一次投影缓存，结果落 logs\\projcache-selfcheck.log（每条会话给出 channelId/sessionId/判定）\n\ttry { projcacheSelfCheck('boot'); } catch { /* 自检失败不影响启动 */ }"
+  },
+  {
+    "id": "ctx-selfcheck-turn",
+    "title": "投影缓存自检 —— 每会话首次进轮次时检查缓存文件在位",
+    "file": "lib/index.js",
+    "marker": "[FS-CTX-SELFCHECK] 每会话一次",
+    "old": "\t\tlet recentLines = journal.recent(channelId, 4);",
+    "new": "\t\tprojcacheSelfCheckOnce(sessionId, channelId); // [FS-CTX-SELFCHECK] 每会话一次，缓存缺失就在 ctx-fallback.log 写清是哪条会话\n\t\tlet recentLines = journal.recent(channelId, 4);"
+  },
+  {
+    "id": "ctx-selfcheck-inject",
+    "title": "投影缓存自检 —— 每会话首次注入原话留痕，作为 P32 运行期证据",
+    "file": "lib/index.js",
+    "marker": "[FS-CTX-SELFCHECK] 每会话首次成功注入留一行痕",
+    "old": "\t\t\t\t\tif (rl.length > 0) lines.push('[最近这几句（从早到晚，原话）]', ...rl.map((x) => `- ${String(x).replace(/\\s*\\n+\\s*/g, ' / ').trim()}`));",
+    "new": "\t\t\t\t\t// [FS-CTX-SELFCHECK] 每会话首次成功注入留一行痕，作为「P32 真的在跑」的运行期证据（不刷屏）\n\t\t\t\t\tif (rl.length > 0) {\n\t\t\t\t\t\tconst _injectSeen = (globalThis.__fsCtxInjectSeen ??= new Set());\n\t\t\t\t\t\tif (!_injectSeen.has(chId)) {\n\t\t\t\t\t\t\t_injectSeen.add(chId);\n\t\t\t\t\t\t\tctxLog(`[FS-CTX-SELFCHECK] 会话 ${chId} 本轮注入最近 ${rl.length} 句原话（P32 兜底在用）`);\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif (rl.length > 0) lines.push('[最近这几句（从早到晚，原话）]', ...rl.map((x) => `- ${String(x).replace(/\\s*\\n+\\s*/g, ' / ').trim()}`));"
+  }
+]

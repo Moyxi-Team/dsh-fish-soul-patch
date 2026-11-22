@@ -9,18 +9,19 @@
 | 组 | `--only` 名 | 用途 | 锚点处数 | 整文件模块 | 数据文件 |
 | --- | --- | --- | --- | --- | --- |
 | P1 | `meme` | 借 dsh-meme 的表情库 | — | `assets/meme-bridge.js` → 插件 `lib/` | — |
-| P2 | `douyin` | douyin-social —— 回评论发不出 / 图文无 BGM | 5 | — | `assets/douyin-hunks.json` |
+| P2 | `douyin` | douyin-social —— 回评论发不出 / 图文无 BGM | 6 | — | `assets/douyin-hunks.json` |
 | P3 | `remount` | index —— 热更新后人格卡 + 记忆块掉线 | 3 | — | `assets/index-hunks.json` |
 | P4 | `plugins` | 设置 → 系统 → 已装插件 | 5 | `assets/plugins-route.js` → 插件 `lib/` | `assets/plugins-hunks.json` |
-| P5 | `dm` | 抖音 —— 主动给互关好友发私信 | 22 | `assets/douyin-proactive.js` → 插件 `lib/` | `assets/dm-hunks.json` |
+| P5 | `dm` | 抖音 —— 主动给互关好友发私信 | 25 | `assets/douyin-proactive.js` → 插件 `lib/` | `assets/dm-hunks.json` |
 | P6 | `share` | 刷到有意思的就发给你 → 视频卡片 | 9 | — | `assets/share-hunks.json` |
 | P7 | `wechat` | 微信（WechatAgent）↔ 人格记忆互通 | 26 | — | `assets/wechat-hunks.json` |
-| P8 | `wechat-pane` | 平台 → 微信设置页 + 表情只发动图 | 25 | `assets/client.wechat.js` → 插件 `lib/` | `assets/wechat-pane-hunks.json` |
-| P9 | `wechat-transport` | 微信运输层 —— 出站通道 / 入站口 / 网关挂载 | 21 | `assets/wechat-inbound.js` → 插件 `lib/`<br>`assets/channels/wechat.js` → 插件 `lib/` | `assets/wechat-transport-hunks.json` |
+| P8 | `wechat-pane` | 平台 → 微信设置页 + 表情只发动图 | 28 | `assets/client.wechat.js` → 插件 `lib/` | `assets/wechat-pane-hunks.json` |
+| P9 | `wechat-transport` | 微信运输层 —— 出站通道 / 入站口 / 网关挂载 | 24 | `assets/wechat-inbound.js` → 插件 `lib/`<br>`assets/channels/wechat.js` → 插件 `lib/` | `assets/wechat-transport-hunks.json` |
 | P10 | `wechat-master` | 微信 —— 主人接管开关 + 静态表情换动图 + 面板状态 | 11 | — | `assets/wechat-master-hunks.json` |
 | P18 | `proactive-norepeat` | 主动开口别复读 —— 守卫 6 小时 + 主动间隔 3 真实小时 + 理由扰动 | 8 | — | `assets/proactive-norepeat-hunks.json` |
+| P34 | `addressing` | 微信群「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她 | 8 | `assets/addressing.js` → 插件 `lib/` | `assets/addressing-hunks.json` |
 
-合计锚点 **135 处**，另有整文件模块 `meme-bridge.js` / `plugins-route.js` / `douyin-proactive.js`。
+合计锚点 **153 处**，另有整文件模块 `meme-bridge.js` / `plugins-route.js` / `douyin-proactive.js`。
 
 每处补丁在运行时按四种判定之一处理：`PATCHED` 打上 / `ALREADY` 跳过 / `UPSTREAM` 上游已原生实现则自动退役 / `DRIFT` 锚点没了停手报错（见 README「用法」）。
 
@@ -63,15 +64,16 @@
 | 标记 | 每处改动行尾带 `FS-MEME-BRIDGE-PATCH`，`--check` 与体检靠它认 |
 | 关闭方式 | 关掉开关即可；彻底回滚就删 `lib/meme-bridge.js` 并把 `lib/` 从备份拷回 |
 
-## P2 · douyin-social —— 回评论发不出 / 图文无 BGM（`--only douyin`，5 处）
+## P2 · douyin-social —— 回评论发不出 / 图文无 BGM（`--only douyin`，6 处）
 
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
 | --- | --- | --- | --- | --- |
 | 1 | `douyin-comment-visible` | `lib/douyin-social.js` | 评论区状态按可见性判定（折叠态不再误判为已打开） | `itemsVisible` |
 | 2 | `douyin-note-tab` | `lib/douyin-social.js` | 作品详情页只走 note/video 直链 + 点右侧「评论(n)」Tab | — |
-| 3 | `douyin-reply-visible` | `lib/douyin-social.js` | 回复只在可见评论条目里找并用真实鼠标点击 | `const pool = shown.length ? shown : all;` |
-| 4 | `douyin-music-trace` | `lib/douyin-social.js` | BGM 挑歌先滤掉非歌曲条目（0.15.32：配乐不确认就不发布，不再硬兜底） | `douyin.music.last` |
-| 5 | `douyin-social-header` | `lib/douyin-social.js` | douyin-social.js 文件头加补丁标记 | `__never_by_upstream_social_header__` |
+| 3 | `douyin-note-tab-click` | `lib/douyin-social.js` | note 页先点右侧「评论(n)」Tab 再找评论图标 | — |
+| 4 | `douyin-reply-visible` | `lib/douyin-social.js` | 回复只在可见评论条目里找并用真实鼠标点击 | `const pool = shown.length ? shown : all;` |
+| 5 | `douyin-music-trace` | `lib/douyin-social.js` | BGM 挑歌先滤掉非歌曲条目（0.15.32：配乐不确认就不发布，不再硬兜底） | `douyin.music.last` |
+| 6 | `douyin-social-header` | `lib/douyin-social.js` | douyin-social.js 文件头加补丁标记 | `__never_by_upstream_social_header__` |
 
 <details><summary>锚点原文（marker）</summary>
 
@@ -81,6 +83,9 @@ const boxes = [...document.querySelectorAll
 
 # douyin-note-tab
 评论[（(]?
+
+# douyin-note-tab-click
+const tab = await br.eval(
 
 # douyin-reply-visible
 const shown = all.filter(vis);
@@ -153,7 +158,7 @@ if (await handlePluginsRoute({ method, path, req, send, sameOrigin })) return;
 
 </details>
 
-## P5 · 抖音 —— 主动给互关好友发私信（`--only dm`，22 处）
+## P5 · 抖音 —— 主动给互关好友发私信（`--only dm`，25 处）
 
 另有整文件模块：`assets/douyin-proactive.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
 
@@ -181,6 +186,9 @@ if (await handlePluginsRoute({ method, path, req, send, sameOrigin })) return;
 | 20 | `gw-dm-session-send` | `lib/gateway.js` | sendReply：抖音分支把「发出去没」记到 st（主动私信要判断） | — |
 | 21 | `dm-session-social-field` | `lib/douyin-social.js` | DouyinSocial 记住 sayViaSession（没接上就退回插件自己发） | — |
 | 22 | `dm-session-wire` | `lib/index.js` | index.js 把 gateway.triggerDouyinProactive 接到 DouyinSocial.sayViaSession | — |
+| 23 | `gw-dm-say-silent` | `lib/gateway.js` | gateway：这轮没有任何文字产出（也没图）时置 douyinSilent 并记一条 silent，堵住无痕吞字 | — |
+| 24 | `gw-dm-trace-life` | `lib/gateway.js` | sendReply：抖音会话发出去的私信也记一条 recent（source=life） | — |
+| 25 | `dm-ui-src` | `client.douyin.js` | 设置页「最近发过」每条标出来源（srcLabel） | — |
 
 <details><summary>锚点原文（marker）</summary>
 
@@ -253,6 +261,15 @@ this.sayViaSession = typeof sayViaSession
 
 # dm-session-wire
 sayViaSession: (name, hint) =>
+
+# gw-dm-say-silent
+这轮没有任何文字产出
+
+# gw-dm-trace-life
+FS-DM-TRACE-LIFE
+
+# dm-ui-src
+FS-DM-SOURCE
 
 ```
 
@@ -424,7 +441,7 @@ if (replyIsWechat) {
 
 </details>
 
-## P8 · 平台 → 微信设置页 + 表情只发动图（`--only wechat-pane`，25 处）
+## P8 · 平台 → 微信设置页 + 表情只发动图（`--only wechat-pane`，28 处）
 
 另有整文件模块：`assets/client.wechat.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
 
@@ -448,13 +465,16 @@ if (replyIsWechat) {
 | 16 | `W44` | `lib/routes.js` | /channels/state 回显里加 wechat | — |
 | 17 | `W45` | `lib/routes.js` | routes：新增 POST /channels/wechat-config（只存 soul 侧微信设置） | — |
 | 18 | `W46` | `lib/client.js` | client：页签短名与子页签加「微信」 | — |
-| 19 | `W47` | `lib/client.js` | client：微信子页签也走 channels 轮询 | — |
-| 20 | `W48` | `lib/client.js` | client：微信子页签渲染 WechatPane | — |
-| 21 | `W49` | `lib/stickers.js` | stickers：微信要动图时直接借 dsh-meme 图库（不再先挑本地收藏） | — |
-| 22 | `W50` | `lib/stickers.js` | stickers：加 stageMemeGif（图库 gif 落一份到 _stickers） | — |
-| 23 | `W51` | `lib/stickers.js` | stickers：面板清单忽略 meme-*.gif | — |
-| 24 | `wechat-pane-moments-fields` | `lib/routes.js` | 微信设置页 —— /channels/wechat-config 接受朋友圈 / 群点名 / 出站换图三个新字段 | — |
-| 25 | `W52` | `lib/routes.js` | routes：新增 GET /channels/wechat-groups（微信设置页群名单可视化） | — |
+| 19 | `W46b` | `lib/client.js` | 平台页签里加「微信」 | — |
+| 20 | `W47` | `lib/client.js` | client：微信子页签也走 channels 轮询 | — |
+| 21 | `W48` | `lib/client.js` | client：微信子页签渲染 WechatPane | — |
+| 22 | `W49` | `lib/stickers.js` | stickers：微信要动图时直接借 dsh-meme 图库（不再先挑本地收藏） | — |
+| 23 | `W50` | `lib/stickers.js` | stickers：加 stageMemeGif（图库 gif 落一份到 _stickers） | — |
+| 24 | `W51` | `lib/stickers.js` | stickers：面板清单忽略 meme-*.gif | — |
+| 25 | `wechat-pane-moments-fields` | `lib/routes.js` | 微信设置页 —— /channels/wechat-config 接受朋友圈 / 群点名 / 出站换图三个新字段 | — |
+| 26 | `W52` | `lib/routes.js` | routes：新增 GET /channels/wechat-groups（微信设置页群名单可视化） | — |
+| 27 | `wechat-pane-parity-schema` | `lib/config-schema.js` | 微信配置项补 allFriends / mentionOnly / stickerOutboundSwap（以前存进 JSON 会被 schema 剥掉） | — |
+| 28 | `wechat-pane-parity-state` | `lib/routes.js` | 微信设置页状态回显 allFriends / mentionOnly / stickerOutboundSwap（以前永远显示关） | — |
 
 <details><summary>锚点原文（marker）</summary>
 
@@ -513,6 +533,9 @@ const list = (v, fallback) => (v === undefined ? (Array.isArray(fallback) ? fall
 # W46
 const TAB_KEYS = { memory: "忆", character: "角", daily: "常", channels: "台", models: "模", system: "统", guide: "引", retrieval: "索", persona: "人", life: "自", inspector: "忆", activity: "动", behavior: "习", qq: "Q", bili: "B", douyin: "抖", wechat: "微", version: "版", diag: "志" };
 
+# W46b
+["wechat", "微信"]
+
 # W47
 const fn = subtab === "retrieval" ? loadRetrieval : subtab === "qq" || subtab === "bili" || subtab === "douyin" || subtab === "wechat" ? loadChannels : null;
 
@@ -534,11 +557,17 @@ FS-WECHAT-PANE-2
 # W52
 // ── 微信群名单（设置页「群里怎么接话」的可视化数据源）──
 
+# wechat-pane-parity-schema
+// [FS-WECHAT-PARITY] 私聊白名单：空 = 谁都不放行（想全放开请打开 allFriends）；主人不受这份名单限制
+
+# wechat-pane-parity-state
+// [FS-WECHAT-PARITY] 这三项以前不回显：面板上「所有私聊都回」「只在叫名字时才回」「出站换动图」永远是关
+
 ```
 
 </details>
 
-## P9 · 微信运输层 —— 出站通道 / 入站口 / 网关挂载（`--only wechat-transport`，21 处）
+## P9 · 微信运输层 —— 出站通道 / 入站口 / 网关挂载（`--only wechat-transport`，24 处）
 
 另有整文件模块：`assets/wechat-inbound.js` / `assets/channels/wechat.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
 
@@ -565,6 +594,9 @@ FS-WECHAT-PANE-2
 | 19 | `wechat-transport-index-05` | `lib/index.js` | index 把 wechat 通道注入 ChatGateway 参数 | — |
 | 20 | `wechat-transport-index-06` | `lib/index.js` | index 启动微信通道 + 入站服务 + 卸载清理 | — |
 | 21 | `wechat-transport-gateway-15` | `lib/gateway.js` | 语音段带上原文：微信语音网关（WhaleLauncher 桥）要靠它合成 | — |
+| 22 | `wechat-transport-gateway-16` | `lib/gateway.js` | 私聊放行：主人按平台认（微信用 masterUserIds，QQ 才用 masterQqUin） | — |
+| 23 | `wechat-transport-gateway-18` | `lib/gateway.js` | 语音保存许可：微信私聊不再拿 QQ 主人号 / QQ 通道比对 | — |
+| 24 | `wechat-transport-gateway-19` | `lib/gateway.js` | 群里插话打分：「主人」也按平台认（微信里主人不再被当路人） | — |
 
 <details><summary>锚点原文（marker）</summary>
 
@@ -727,6 +759,15 @@ ctx.effect(() => () => channel.stop(), 'dsh-fish-soul: qq channel');
 # wechat-transport-gateway-15
 if (bytes) voiced[i] = { type: 'record', data: { file: `base64://${bytes.toString('base64')}`, text: paragraphs[i] } }; // [FS-WECHAT-VOICE] 带原文，供微信语音网关合成
 
+# wechat-transport-gateway-16
+// [FS-WECHAT-MASTER-PLATFORM] 主人放行按平台取：微信用 wechat.masterUserIds 命中，QQ 才用 masterQqUin
+
+# wechat-transport-gateway-18
+// [FS-WECHAT-VOICE-SAVE] 微信私聊以前拿 QQ 主人号和 QQ 通道比，永远判不成好友 → 语音从不落盘
+
+# wechat-transport-gateway-19
+// [FS-WECHAT-MASTER-PLATFORM] 插话打分里的「主人」也按平台认，不然微信里主人不算主人
+
 ```
 
 </details>
@@ -831,6 +872,52 @@ idleProactiveReason() {
 
 </details>
 
+## P34 · 微信群「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她（`--only addressing`，8 处）
+
+另有整文件模块：`assets/addressing.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `p34-file` | `lib/addressing.js` | 新增 lib/addressing.js（判定模块，纯函数，不连网不读库） | — |
+| 2 | `p34-gw1` | `lib/gateway.js` | P34 gateway.js：引入 classifyAddress / addressingConfig / interjectSkipReason，并加 @ 目标 uid 收集函数 | — |
+| 3 | `p34-gw2` | `lib/gateway.js` | P34 gateway.js：微信入站带上 atIds / 引用她 / replyId，不再只信一个 mentioned 布尔 | — |
+| 4 | `p34-gw3` | `lib/gateway.js` | P34 gateway.js：群判定换成 classifyAddress（引用她 > @她 > @uid > @token > 叫名字），@别人单列 other；按平台读取 addressing 配置 | — |
+| 5 | `p34-gw4` | `lib/gateway.js` | P34 gateway.js：「该收这条」的点名闸门只认 called（@别人不再顶开闸门） | — |
+| 6 | `p34-gw5` | `lib/gateway.js` | P34 gateway.js：回复原因带证据 + 主动插话先绕开「在跟别人说话」/ 一问一答接力 + 群判定留痕 | — |
+| 7 | `p34-gw6` | `lib/gateway.js` | P34 gateway.js：新增 selfIdsOf / quickExchangeAt 两个判定辅助 | — |
+| 8 | `p34-gw7` | `lib/gateway.js` | P34 gateway.js：群判定留痕 / 插话让路的收尾小改 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# p34-file
+[FS-ADDRESSING]
+
+# p34-gw1
+[FS-ADDRESSING]
+
+# p34-gw2
+[FS-ADDRESSING]
+
+# p34-gw3
+[FS-ADDRESSING]
+
+# p34-gw4
+[FS-ADDRESSING]
+
+# p34-gw5
+[FS-ADDRESSING]
+
+# p34-gw6
+[FS-ADDRESSING]
+
+# p34-gw7
+[FS-ADDRESSING]
+
+```
+
+</details>
+
 ## 设置里「个人插件」页显示几处（探针口径）
 
 设置 → 系统 → 个人插件 那一页读的是 `assets/plugins-route.js` 里内联的 `PATCH_GROUPS`（探针：靠一段「只有打过才出现」的代码判断在不在），**按功能合并**，条数与上面的锚点数不是一一对应。核对时别拿两边的数字硬对。
@@ -838,16 +925,17 @@ idleProactiveReason() {
 | 组 | 锚点 / 改动处数（补丁器） | 页面探针条数 | 差异 |
 | --- | --- | --- | --- |
 | P1 | 23 | 6 | 少 17 条（合并成功能项） |
-| P2 | 5 | 4 | 少 1 条（合并成功能项） |
+| P2 | 6 | 4 | 少 2 条（合并成功能项） |
 | P3 | 3 | 2 | 少 1 条（合并成功能项） |
 | P4 | 6 | 5 | 少 1 条（合并成功能项） |
-| P5 | 23 | 12 | 少 11 条（合并成功能项） |
+| P5 | 26 | 12 | 少 14 条（合并成功能项） |
 | P6 | 9 | 10 | 多 1 条（一处拆成多项） |
 | P7 | 26 | 23 | 少 3 条（合并成功能项） |
-| P8 | 26 | 22 | 少 4 条（合并成功能项） |
-| P9 | 23 | — | 页面未覆盖该组 |
+| P8 | 29 | 22 | 少 7 条（合并成功能项） |
+| P9 | 26 | — | 页面未覆盖该组 |
 | P10 | 11 | — | 页面未覆盖该组 |
 | P18 | 8 | — | 页面未覆盖该组 |
+| P34 | 9 | — | 页面未覆盖该组 |
 
 页面上某一组显示「已打 N / M」，N 是按探针数出来的；锚点数以本文件为准。探针漏了某处时，页面会少报，但补丁器 `--check` 仍然会管到那一处。
 

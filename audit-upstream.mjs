@@ -330,7 +330,9 @@ const rows = [
 	...auditHunks(dir, 'wechat-transport-hunks.json', 'P9 wechat-transport'),
 	auditNewFile(dir, 'P9 wechat-transport', 'wechat-inbound-file', '微信入站服务（整文件 wechat-inbound.js）', 'wechat-inbound.js', '微信入站口（本机回环）'),
 	auditNewFile(dir, 'P9 wechat-transport', 'wechat-channel-file', '微信出站通道（整文件 channels/wechat.js）', 'channels/wechat.js', '微信通道适配器（本机回环）'),
-	...auditHunks(dir, 'wechat-master-hunks.json', 'P10 wechat-master')
+	...auditHunks(dir, 'wechat-master-hunks.json', 'P10 wechat-master'),
+	...auditHunks(dir, 'addressing-hunks.json', 'P34 addressing'),
+	auditNewFile(dir, 'P34 addressing', 'p34-file', '群消息「这话冲谁说的」判定模块（整文件 lib/addressing.js）', 'addressing.js', 'FS-ADDRESSING')
 ];
 
 const retired = rows.filter((r) => r.status === 'RETIRED').length;

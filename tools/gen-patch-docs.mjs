@@ -34,6 +34,7 @@ const GROUPS = [
   { tag: 'P9', only: 'wechat-transport', label: '微信运输层 —— 出站通道 / 入站口 / 网关挂载', json: 'wechat-transport-hunks.json', whole: ['wechat-inbound.js', 'channels/wechat.js'] },
   { tag: 'P10', only: 'wechat-master', label: '微信 —— 主人接管开关 + 静态表情换动图 + 面板状态', json: 'wechat-master-hunks.json', whole: null },
 	{ tag: 'P18', only: 'proactive-norepeat', label: '主动开口别复读 —— 守卫 6 小时 + 主动间隔 3 真实小时 + 理由扰动', json: 'proactive-norepeat-hunks.json', whole: null },
+	{ tag: 'P34', only: 'addressing', label: '微信群「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她', json: 'addressing-hunks.json', whole: 'addressing.js' },
 ];
 
 const esc = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');

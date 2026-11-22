@@ -1,0 +1,92 @@
+[
+  {
+    "id": "p34-file",
+    "title": "新增 lib/addressing.js（判定模块，纯函数，不连网不读库）",
+    "file": "lib/addressing.js",
+    "create": true,
+    "marker": "[FS-ADDRESSING]",
+    "new": "/**\n * [FS-ADDRESSING] 群消息「这句话到底冲谁说的」判定。\n *\n * 为什么要有这个文件：原来群里只靠一句 `text.includes(配置里的名字)` 判断「她在叫我」，\n * 于是「@张三」（别人被点名）、「@所有人」（通告）、「张三跟李四互相搭话」全被当成在叫她，\n * 她就抢着接话 —— 主人反馈的「没 @ 她也当成在跟我说话」就是这个。\n *\n * 这里把证据按强弱排成一条链，输出一个结论 + 一条能写进日志的证据：\n *   ① 引用/回复的是她自己那条        （replyToSelf，最强，指名道姓）\n *   ② 入站已经标了「这是 @ 我」      （mentioned，发送端给的结构化结果）\n *   ③ @ 目标 uid 里有她的 id         （atIds ∩ selfIds，微信 atuserlist 那套）\n *   ④ 正文里的 @token 命中她的名字   （解析 \"@希希\\u2005在吗\"，而不是拿整段 includes）\n *   ⑤ @ 了具体别人                   → 不是叫她（dir = 'other'，主动插话也要让路）\n *   ⑥ @所有人                        → 默认不算叫她，但也不是「在跟某人说话」\n *   ⑦ 正文里叫了她的名字             （\"希希在干嘛\"，没有 @ 但确实在喊她）\n *\n * 只做纯函数，不碰数据库/网络，方便直接 import 出来跑对照表（自检不发消息）。\n */\n\n/** 名字归一：去掉微信 @ 后面那串不可见分隔符和空白，再统一小写。 */\nexport function normName(value) {\n\treturn String(value ?? '')\n\t\t.replace(/[\\s\\u00a0\\u2005\\u200b\\u200c\\u200d\\u2060\\ufeff\\u2068\\u2069]/g, '')\n\t\t.toLowerCase();\n}\n\n/** @ 后面那个名字在哪结束：不可见分隔符、空白、常见中英文标点。 */\n// 注意：英文点号「.」不算断点 —— 昵称里带点很常见（比如 `@₍ᐢ..ᐢ₎`），\n// 一断就把 @ 目标截成半截，日志里根本看不出到底 @ 了谁。\nconst AT_BREAK = /[\\s\\u00a0\\u2005\\u200b\\u200c\\u200d\\u2060\\ufeff\\u2068\\u2069,，。、:：;；!！?？~～()（）[\\]【】<>《》\"'“”‘’]/;\n\n/** @所有人 / @全体成员 这类「不是点某一个人」的 token。 */\nconst AT_ALL_WORDS = new Set(['所有人', '全体成员', 'everyone', 'all', 'allpeople']);\n\nexport function isAtAllToken(name) {\n\treturn AT_ALL_WORDS.has(normName(name));\n}\n\n/**\n * 解析正文里所有 @ 提及。\n *\n * 微信的正文长这样：`@希希\\u2005发个语音给我`、`@₍ᐢ..ᐢ₎\\u2005我感觉这是给千兆宽带用的`。\n * 老代码不解析，直接拿整段 includes 名字 —— \"@简 是不是你部员\" 里没有她的名字所以不算叫她（对），\n * 但 \"@所有人 今晚开会\" 里也可能是别人名字的前缀，而且 「@张三 希希呢」 这种又会漏。\n * 所以先把 token 切出来，再逐个比对。\n *\n * @param {string} text\n * @returns {{name: string, raw: string, start: number}[]}\n */\nexport function parseAtTokens(text) {\n\tconst s = String(text ?? '');\n\tconst out = [];\n\tlet i = s.indexOf('@');\n\twhile (i !== -1) {\n\t\tlet j = i + 1;\n\t\twhile (j < s.length && !AT_BREAK.test(s[j])) j += 1;\n\t\tconst name = s.slice(i + 1, j).trim();\n\t\tif (name !== '') out.push({ name, raw: s.slice(i, j), start: i });\n\t\ti = s.indexOf('@', j);\n\t}\n\treturn out;\n}\n\n/** 这个 @token 是不是在点她（`@希希`、`@希希的耳机` 都算；`@简` 不算）。 */\nexport function atTokenIsSelf(name, selfNames) {\n\tconst t = normName(name);\n\tif (t === '') return false;\n\treturn selfNames.some((n) => {\n\t\tconst x = normName(n);\n\t\tif (x === '') return false;\n\t\treturn t === x || t.startsWith(x);\n\t});\n}\n\n/**\n * 正文里（没有 @ 的情况下）是不是在叫她的名字。\n *\n * `mode`：\n *   - `off`   完全不看名字（只认 @ / 引用，最严，适合名字太大众的情况）\n *   - `token` 默认。名字至少两个字才算，且前面不能紧挨着 @（那属于 @ 别的 token，已经在前面判过了）；\n *             一个字的名字（比如配置里的「你」）在这个模式下不算 —— 一句话里出现「你」太常见，\n *             一出现就当叫她，等于回到「只要有人说话就算叫我」。\n *   - `any`   老行为，`includes` 就算命中（留着兜底，能一键退回原来的手气）。\n *\n * @returns {{hit: boolean, word: string}}\n */\nexport function nameHitInText(text, selfNames, mode = 'token') {\n\tconst s = String(text ?? '');\n\tif (mode === 'off') return { hit: false, word: '' };\n\tconst names = [...selfNames].map((n) => String(n ?? '').trim()).filter((n) => n !== '');\n\t// 长的排前面：同时配了「希希」和「小希希」时，命中的证据写更长的那个，日志看得清\n\tnames.sort((a, b) => [...b].length - [...a].length);\n\tfor (const n of names) {\n\t\tconst len = [...n].length;\n\t\tif (mode !== 'any' && len < 2) continue;\n\t\tlet from = 0;\n\t\tfor (;;) {\n\t\t\tconst at = s.indexOf(n, from);\n\t\t\tif (at === -1) break;\n\t\t\tconst prev = at > 0 ? s[at - 1] : '';\n\t\t\tif (prev !== '@') return { hit: true, word: n };\n\t\t\tfrom = at + n.length;\n\t\t}\n\t}\n\treturn { hit: false, word: '' };\n}\n\n/**\n * 一句话冲谁说的。\n *\n * @param {object} o\n * @param {string} o.text            正文（含 @ 串）\n * @param {boolean} o.mentioned      发送端已标「@ 了我」\n * @param {boolean} o.replyToSelf    引用/回复的是我自己那条\n * @param {string[]} o.atIds         @ 目标的 uid 列表（有就用，没有就靠正文 token）\n * @param {string[]} o.selfIds       她自己的 uid（群内身份）\n * @param {string[]} o.selfNames     她在这个群的称呼（callNames）\n * @param {'off'|'token'|'any'} [o.nameMatch]\n * @param {boolean} [o.atStrict]     严格模式：@ 了别人就不再拿名字捞回来\n * @param {boolean} [o.atAllCountsAsSelf]\n * @returns {{dir: 'self'|'other'|'all'|'none', via: 'at'|'reply'|'name'|'none', evidence: string, tokens: string[]}}\n */\nexport function classifyAddress(o = {}) {\n\tconst text = String(o.text ?? '');\n\tconst selfNames = Array.isArray(o.selfNames) ? o.selfNames.map((x) => String(x ?? '').trim()).filter(Boolean) : [];\n\tconst selfIds = Array.isArray(o.selfIds) ? o.selfIds.map((x) => String(x ?? '')).filter((x) => x !== '') : [];\n\tconst atIds = Array.isArray(o.atIds) ? o.atIds.map((x) => String(x ?? '')).filter((x) => x !== '') : [];\n\tconst mode = o.nameMatch === 'off' || o.nameMatch === 'any' ? o.nameMatch : 'token';\n\tconst tokens = parseAtTokens(text).map((t) => t.name);\n\tconst selfToken = tokens.find((t) => atTokenIsSelf(t, selfNames));\n\tconst otherTokens = tokens.filter((t) => !isAtAllToken(t));\n\tconst allTokens = tokens.filter((t) => isAtAllToken(t));\n\tconst atIdsHitSelf = atIds.length > 0 && selfIds.length > 0 && atIds.some((id) => selfIds.includes(id));\n\tconst atIdsHitOther = atIds.length > 0 && selfIds.length > 0 && !atIdsHitSelf;\n\tconst strict = o.atStrict !== false;\n\n\t// ① 引用/回复的是她自己那条：指名道姓，最强\n\tif (o.replyToSelf === true) return { dir: 'self', via: 'reply', evidence: '引用的是她自己那条消息', tokens };\n\n\t// ② 发送端已经判定「@ 的是我」——先做矛盾校验，再决定信不信这个布尔。\n\t//    老毛病就是「@我」和「@了谁」混成一个布尔：@所有人、@别人 都置了 atMe，\n\t//    于是「@张三」「@所有人」都被当成叫她。这里只要正文或 @uid 明摆着是别人、\n\t//    又没有她的 token，就不采信它，往下按 token / uid 判。\n\tif (o.mentioned === true) {\n\t\tconst conflict = (otherTokens.length > 0 || allTokens.length > 0 || atIdsHitOther) && selfToken === undefined && !atIdsHitSelf;\n\t\tif (!(strict && conflict)) return { dir: 'self', via: 'at', evidence: '入站标了 @她', tokens };\n\t}\n\n\t// ③ @ 目标 uid 里命中她的 id（微信 atuserlist 那条线，有就用）\n\tif (atIdsHitSelf) return { dir: 'self', via: 'at', evidence: '@ 目标 uid 就是她', tokens };\n\t// ④ 正文里的 @token 命中她的名字\n\tif (selfToken !== undefined) return { dir: 'self', via: 'at', evidence: `@${selfToken}`, tokens };\n\n\t// ⑤ @ 了具体别人：默认就是「在跟别人说话」，严格模式下不再拿名字捞回来\n\tif (otherTokens.length > 0) {\n\t\tconst named = nameHitInText(text, selfNames, mode);\n\t\tif (!strict && named.hit) {\n\t\t\treturn { dir: 'self', via: 'name', evidence: `@了 ${otherTokens[0]}，但正文里叫了「${named.word}」`, tokens };\n\t\t}\n\t\treturn { dir: 'other', via: 'at', evidence: `@${otherTokens[0]}（不是她）`, tokens };\n\t}\n\t// ⑥ @所有人：通告，默认不是叫她\n\tif (allTokens.length > 0) {\n\t\tif (o.atAllCountsAsSelf === true) return { dir: 'self', via: 'at', evidence: '@所有人（配置为算叫她）', tokens };\n\t\treturn { dir: 'all', via: 'at', evidence: '@所有人（没点她）', tokens };\n\t}\n\tif (atIdsHitOther) return { dir: 'other', via: 'at', evidence: `@ 的是别人（${atIds[0]}）`, tokens };\n\t// ⑦ 没有 @，但正文里叫了她的名字（\"希希在干嘛\"）\n\tconst byName = nameHitInText(text, selfNames, mode);\n\tif (byName.hit) return { dir: 'self', via: 'name', evidence: `正文里叫了「${byName.word}」`, tokens };\n\n\treturn { dir: 'none', via: 'none', evidence: '没人点她', tokens };\n}\n\n/**\n * 群判定的配置（`fish-soul-config.json` 里 `wechat.addressing` / `qq.addressing`，顶层 `addressing` 也认），全部给安全默认值：\n * 键不存在 = 按新规则判（严格 @、名字要两个字、@别人不算叫她），想回老行为把 enabled 设 false。\n */\nexport function addressingConfig(raw) {\n\tconst v = raw ?? {};\n\t// [FS-ADDRESSING] 插话开关的键名两种写法都收：代码里叫 interject，配置文件里习惯写 inject，别因为一个字母让开关静默失效\n\tconst ij = v.interject ?? v.inject ?? {};\n\treturn {\n\t\t// 总开关：关掉 = 回到老逻辑（正文 includes 名字就算叫她），只在紧急回退时用\n\t\tenabled: v.enabled !== false,\n\t\t// 严格模式：@ 了具体别人就不再靠名字捞回来自我认定\n\t\tatStrict: v.atStrict !== false,\n\t\t// 名字怎么认：off 不看名字 / token 至少两个字 / any 老式 includes\n\t\tnameMatch: v.nameMatch === 'off' || v.nameMatch === 'any' ? v.nameMatch : 'token',\n\t\t// @所有人 算不算叫她（默认不算）\n\t\tatAllCountsAsSelf: v.atAllCountsAsSelf === true,\n\t\t// 引用她的消息算不算点名（默认算）\n\t\treplyToSelfCounts: v.replyToSelfCounts !== false,\n\t\t// 看到明显对别人说话（@了具体某人）就当场关掉「接着听」窗口\n\t\tcloseFollowOnOtherAt: v.closeFollowOnOtherAt !== false,\n\t\t// 主动插话要绕开的场面\n\t\tinterject: {\n\t\t\tskipWhenAtOther: ij.skipWhenAtOther !== false, // @了具体某人 → 不插话\n\t\t\tskipWhenAtAll: ij.skipWhenAtAll === true, // @所有人 的通告 → 不插话（默认允许接一句）\n\t\t\tskipQuickExchange: ij.skipQuickExchange !== false // 别人正在一问一答接力 → 不插话\n\t\t}\n\t};\n}\n\n/**\n * 这条消息该不该让她主动插一句。返回空串 = 可以掷概率，返回文字 = 不插话的原因（写日志用）。\n */\nexport function interjectSkipReason({ dir = 'none', cfg = null, quickExchange = false } = {}) {\n\tconst ij = cfg?.interject ?? {};\n\tif (ij.skipWhenAtOther !== false && dir === 'other') return '这句是在跟别人说话（@了具体某人）';\n\tif (ij.skipWhenAtAll === true && dir === 'all') return '@所有人 的通告，不是问她';\n\tif (ij.skipQuickExchange !== false && quickExchange === true) return '别人正在一问一答接力';\n\treturn '';\n}\n"
+  },
+  {
+    "id": "p34-gw1",
+    "title": "P34 gateway.js：引入 classifyAddress / addressingConfig / interjectSkipReason，并加 @ 目标 uid 收集函数",
+    "file": "lib/gateway.js",
+    "marker": "[FS-ADDRESSING]",
+    "old": "import { 该收这条, 提取正文, 提取图块, 拆成消息段, 抠正文图 } from './channels/vendor/qq-bridge.js';\n\nexport { typingDelayMs, interjectScore, interjectConfig, platformOf, splitChannelId, sessionChannelOf, clampReplyWindow };",
+    "new": "// [FS-ADDRESSING] 群消息「这句话冲谁说的」判定（@别人 / @所有人 / 纯聊天 / 叫她名字 / 引用她）\nimport { addressingConfig, classifyAddress, interjectSkipReason } from './addressing.js';\nimport { 该收这条, 提取正文, 提取图块, 拆成消息段, 抠正文图 } from './channels/vendor/qq-bridge.js';\n\nexport { typingDelayMs, interjectScore, interjectConfig, platformOf, splitChannelId, sessionChannelOf, clampReplyWindow };\n/**\n * [FS-ADDRESSING] 入站里「@ 了谁」的 uid 列表。\n *\n * 各家发送端的字段名不一样（atIds / atUserList / atUsers……），这里统一收成字符串数组；\n * 一个都没有就返回空数组 —— 群判定会退到「正文里的 @token」那条线，不影响准确度。\n */\nfunction payloadAtIds(payload) {\n\tconst raw = payload?.atIds ?? payload?.atUserList ?? payload?.atUsers ?? payload?.atusers;\n\tif (!Array.isArray(raw)) return [];\n\treturn raw.map((x) => String(x ?? '').trim()).filter((x) => x !== '');\n}\n"
+  },
+  {
+    "id": "p34-gw2",
+    "title": "P34 gateway.js：微信入站带上 atIds / 引用她 / replyId，不再只信一个 mentioned 布尔",
+    "file": "lib/gateway.js",
+    "marker": "[FS-ADDRESSING]",
+    "dependsOn": [
+      "p34-gw1"
+    ],
+    "old": "\t\t\tmentioned: kind === 'private' ? true : payload?.mentioned === true,\n\t\t\treplyId: '',",
+    "new": "\t\t\t// [FS-ADDRESSING] 别只信一个布尔：入站若带了 @ 目标列表 / 引用谁，一起收上来（没带就靠正文 @token 判）\n\t\t\tmentioned: kind === 'private' ? true : payload?.mentioned === true || payload?.atMe === true,\n\t\t\tatIds: kind === 'private' ? [] : payloadAtIds(payload),\n\t\t\treplyToSelf: kind === 'private' ? false : payload?.replyToSelf === true || payload?.quoteSelf === true,\n\t\t\treplyId: kind === 'private' ? '' : String(payload?.replyId ?? payload?.quoteId ?? payload?.replyToId ?? ''),"
+  },
+  {
+    "id": "p34-gw3",
+    "title": "P34 gateway.js：群判定换成 classifyAddress（引用她 > @她 > @uid > @token > 叫名字），@别人单列 other；按平台读取 addressing 配置",
+    "file": "lib/gateway.js",
+    "marker": "[FS-ADDRESSING]",
+    "dependsOn": [
+      "p34-gw1"
+    ],
+    "old": "\t\t\tconst called = !m.mentioned && this.callNames(cfg).some((n) => m.text.includes(n));",
+    "new": "\t\t\t/**\n\t\t\t * [FS-ADDRESSING] 群里先回答一个问题：这句话冲谁说的？\n\t\t\t *\n\t\t\t * 老逻辑只有一句 `!m.mentioned && text.includes(名字)`：正文里出现名字、或者发送端把 @ 标记\n\t\t\t * 透传错，就当成在叫她 —— 于是「@张三」「@所有人」「张三跟李四互相搭话」她都要接一句，\n\t\t\t * 主人反馈的「没 @ 她也当成在跟她说话」就是这个。\n\t\t\t * 现在按证据强弱判（引用她 > 发送端标了 @她 > @目标 uid 命中 > 正文 @token 命中 > 正文叫名字），\n\t\t\t * 并把「@了具体别人」单独认成 other：既不算点她，主动插话也要给它让路。\n\t\t\t */\n\t\t\t// 判定配置：优先 qq.addressing / wechat.addressing（按这条消息所在平台取），再退到顶层 addressing，都没有就用默认值\n\t\t\tconst _allCfg = this.getConfig() ?? {};\n\t\t\tconst _chanCfg = platformOf(m.channelId) === 'wechat' ? _allCfg.wechat : _allCfg.qq;\n\t\t\t// [FS-ADDRESSING] 一律过一遍 addressingConfig 规整：缺键补默认值、interject/inject 两种键名都认，\n\t\t\t// 否则配置里少写一个键就是 undefined，开关静默失效。\n\t\t\tconst addrCfg = addressingConfig(cfg.addressing ?? _chanCfg?.addressing ?? _allCfg.addressing ?? undefined);\n\t\t\tconst addr = addrCfg.enabled === false\n\t\t\t\t? (m.mentioned || this.callNames(cfg).some((n) => m.text.includes(n))\n\t\t\t\t\t? { dir: 'self', via: m.mentioned ? 'at' : 'name', evidence: '老规则：正文含名字就算叫她', tokens: [] }\n\t\t\t\t\t: { dir: 'none', via: 'none', evidence: '没人点她', tokens: [] })\n\t\t\t\t: classifyAddress({\n\t\t\t\t\ttext: m.text,\n\t\t\t\t\tmentioned: m.mentioned === true,\n\t\t\t\t\treplyToSelf: m.replyToSelf === true && addrCfg.replyToSelfCounts !== false,\n\t\t\t\t\tatIds: m.atIds ?? [],\n\t\t\t\t\tselfIds: this.selfIdsOf(m),\n\t\t\t\t\tselfNames: this.callNames(cfg),\n\t\t\t\t\tatStrict: addrCfg.atStrict !== false,\n\t\t\t\t\tnameMatch: addrCfg.nameMatch,\n\t\t\t\t\tatAllCountsAsSelf: addrCfg.atAllCountsAsSelf === true\n\t\t\t\t});\n\t\t\tconst called = addr.dir === 'self';\n\t\t\t// 明显在跟别人说话（@了具体某人）→ 当场把「接着听」窗口关掉，别再顺着别人的对话往下接\n\t\t\tif (addr.dir === 'other' && addrCfg.closeFollowOnOtherAt !== false) this.follow.delete(m.channelId);"
+  },
+  {
+    "id": "p34-gw4",
+    "title": "P34 gateway.js：「该收这条」的点名闸门只认 called（@别人不再顶开闸门）",
+    "file": "lib/gateway.js",
+    "marker": "[FS-ADDRESSING]",
+    "dependsOn": [
+      "p34-gw1"
+    ],
+    "old": "\t\t\t\t全听: false, 点名: m.mentioned || called,",
+    "new": "\t\t\t\t全听: false, 点名: called,"
+  },
+  {
+    "id": "p34-gw5",
+    "title": "P34 gateway.js：回复原因带证据 + 主动插话先绕开「在跟别人说话」/ 一问一答接力 + 群判定留痕",
+    "file": "lib/gateway.js",
+    "marker": "[FS-ADDRESSING]",
+    "dependsOn": [
+      "p34-gw1"
+    ],
+    "old": "\t\t\t\treason = m.mentioned ? '点名' : called ? '叫了她的名字' : '接着听';\n\t\t\t\tif (called) m.mentioned = true;\n\t\t\t} else {\n\t\t\t\tdecision = 'ignore';\n\t\t\t\tif (!stale && !paused && !mentionOnly) {\n\t\t\t\t\tconst score = this.interjectChance(m, person, cfg);",
+    "new": "\t\t\t\t// [FS-ADDRESSING] 原因里带上证据，日志一看就知道这次凭什么回（@她 / 叫名字 / 引用她 / 接着听）\n\t\t\t\treason = called ? `点名：${addr.evidence}` : '接着听';\n\t\t\t\tif (called) m.mentioned = true;\n\t\t\t} else {\n\t\t\t\tdecision = 'ignore';\n\t\t\t\tif (!stale && !paused && !mentionOnly) {\n\t\t\t\t\t/**\n\t\t\t\t\t * [FS-ADDRESSING] 主动插话这条通道保留，但先绕开「明显在跟别人说话」的场面，再掷概率：\n\t\t\t\t\t *   - 这句 @ 了具体某人（在找别人办事）→ 不插；\n\t\t\t\t\t *   - 别人正在一问一答接力（25 秒内上一条是另一个人发的）→ 不插；\n\t\t\t\t\t * 概率/冷却不在这里判，还是 interjectChance 那套（配置 wechat.interject）。\n\t\t\t\t\t */\n\t\t\t\t\tconst skip = interjectSkipReason({ dir: addr.dir, cfg: addrCfg, quickExchange: this.quickExchangeAt(m) });\n\t\t\t\t\tconst score = skip === '' ? this.interjectChance(m, person, cfg) : 0;\n\t\t\t\t\tif (skip !== '') this.log('info', `[FS-ADDRESSING] 不插话：${skip}（${m.channelId}）`);"
+  },
+  {
+    "id": "p34-gw6",
+    "title": "P34 gateway.js：新增 selfIdsOf / quickExchangeAt 两个判定辅助",
+    "file": "lib/gateway.js",
+    "marker": "[FS-ADDRESSING]",
+    "dependsOn": [
+      "p34-gw1"
+    ],
+    "old": "\t\t\t\tif (!interject) this.pushBacklog(m);",
+    "new": "\t\t\t\tif (!interject) this.pushBacklog(m);\n\t\t\t\t// [FS-ADDRESSING] 群消息每次判定留一条痕：冲谁说的 + 最终决定，排查「为什么又抢话」直接看日志\n\t\t\t\tthis.log('info', `[FS-ADDRESSING] 群 ${m.channelId} 来自 ${sanitizeName(who, m.userId)} → dir=${addr.dir} via=${addr.via}（${addr.evidence}）→ ${decision}${reason ? `（${reason}）` : ''}`);"
+  },
+  {
+    "id": "p34-gw7",
+    "title": "P34 gateway.js：群判定留痕 / 插话让路的收尾小改",
+    "file": "lib/gateway.js",
+    "marker": "[FS-ADDRESSING]",
+    "dependsOn": [
+      "p34-gw1"
+    ],
+    "old": "\t\treturn list.slice(-10).map((x) => `${x.name}：${x.text}`);",
+    "new": "\t\treturn list.slice(-10).map((x) => `${x.name}：${x.text}`);\n\t}\n\n\t/**\n\t * [FS-ADDRESSING] 她自己在「这条消息所在平台」的身份 id，用来把「@目标 uid」和「我」对上。\n\t *\n\t * 只取同平台的那一个：微信用 wechat.selfId，QQ 用通道 selfId。\n\t * 两边 id 混着比会把「@别人」误判成「@她」—— 那正好是这次要修的病。\n\t */\n\tselfIdsOf(m) {\n\t\tconst ids = [];\n\t\tconst push = (v) => { const s = String(v ?? '').trim(); if (s !== '' && !ids.includes(s)) ids.push(s); };\n\t\tif (platformOf(m?.channelId) === 'wechat') push(this.wechat?.selfId);\n\t\telse push(this.channel?.selfId);\n\t\treturn ids;\n\t}\n\n\t/**\n\t * [FS-ADDRESSING] 别人是不是正在一问一答接力（25 秒内上一条是**另一个人**发的）。\n\t *\n\t * 主动插话要看这个：两个人在群里聊得正紧，她横插一句最容易让人觉得「这话不是跟你说的」。\n\t */\n\tquickExchangeAt(m) {\n\t\tconst list = this.backlog.get(m?.channelId) ?? [];\n\t\tconst last = list[list.length - 1];\n\t\tif (!last) return false;\n\t\tif (Date.now() - Number(last.timeMs ?? 0) > 25_000) return false;\n\t\treturn last.name !== sanitizeName(m.nickname || m.userId, m.userId);"
+  },
+  {
+    "id": "p34-cooldown-seconds",
+    "title": "P34 gateway-util.js：插话冷却支持秒（wechat.interject.cooldownSeconds 优先，600 秒 = 10 分钟）",
+    "file": "lib/gateway-util.js",
+    "marker": "[FS-ADDRESSING-COOLDOWN]",
+    "old": "\t\tcooldownMinutes: num(v.cooldownMinutes, 15, 0, 1440),",
+    "new": "\t\t// [FS-ADDRESSING] 插话冷却支持「秒」写法：配了 cooldownSeconds 就以它为准（600 秒 = 10 分钟），\n\t\t// 没配才退回 cooldownMinutes —— 两种写法并存，避免旧配置一夜失效。\n\t\tcooldownMinutes: (() => {\n\t\t\tconst sec = Number(v.cooldownSeconds);\n\t\t\tif (Number.isFinite(sec) && sec >= 0) return Math.min(1440, sec / 60);\n\t\t\treturn num(v.cooldownMinutes, 15, 0, 1440);\n\t\t})(),"
+  }
+]
