@@ -2,9 +2,11 @@
 /**
  * gen-patch-docs.mjs —— 由 assets/*-hunks.json 生成 docs/patches.md（逐处清单）
  *
- * 为什么要有这脚本：README 只到「组」这一层（P1–P10 每组改了哪块），
- * CHANGELOG 只记每轮改了什么。40 处锚点逐处是什么、在哪、上游接管怎么判，
+ * 为什么要有这脚本：README 只到「组」这一层（P1–P34 每组改了哪块），
+ * CHANGELOG 只记每轮改了什么。两百多处锚点逐处是什么、在哪、上游接管怎么判，
  * 靠手写必然和 JSON 漂移 —— 所以这里按 JSON 生成，锚点增删后重跑即可。
+ * 少数组（P1 / P21 / P22 / P23 / P27）的改动直接写在 patch-fish-soul.mjs 里，
+ * 不在 *-hunks.json，脚本会按函数体统计处数与涉及文件。
  *
  * 用法：
  *   node tools/gen-patch-docs.mjs          # 写 docs/patches.md
@@ -12,7 +14,7 @@
  */
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +25,7 @@ const CHECK = process.argv.includes('--check');
 
 /** 分组定义，必须与 patch-fish-soul.mjs 里的 patchHunks({ tag, label, jsonName }) 一致 */
 const GROUPS = [
-  { tag: 'P1', only: 'meme', label: '借 dsh-meme 的表情库', json: null, whole: 'meme-bridge.js' },
+  { tag: 'P1', only: 'meme', label: '借 dsh-meme 的表情库（只读取图桥）', json: null, inline: 'patchMeme', whole: 'meme-bridge.js' },
   { tag: 'P2', only: 'douyin', label: 'douyin-social —— 回评论发不出 / 图文无 BGM', json: 'douyin-hunks.json', whole: null },
   { tag: 'P3', only: 'remount', label: 'index —— 热更新后人格卡 + 记忆块掉线', json: 'index-hunks.json', whole: null },
   { tag: 'P4', only: 'plugins', label: '设置 → 系统 → 已装插件', json: 'plugins-hunks.json', whole: 'plugins-route.js' },
@@ -31,17 +33,47 @@ const GROUPS = [
   { tag: 'P6', only: 'share', label: '刷到有意思的就发给你 → 视频卡片', json: 'share-hunks.json', whole: null },
   { tag: 'P7', only: 'wechat', label: '微信（WechatAgent）↔ 人格记忆互通', json: 'wechat-hunks.json', whole: null },
   { tag: 'P8', only: 'wechat-pane', label: '平台 → 微信设置页 + 表情只发动图', json: 'wechat-pane-hunks.json', whole: 'client.wechat.js' },
-  { tag: 'P9', only: 'wechat-transport', label: '微信运输层 —— 出站通道 / 入站口 / 网关挂载', json: 'wechat-transport-hunks.json', whole: ['wechat-inbound.js', 'channels/wechat.js'] },
+  { tag: 'P9', only: 'wechat-transport', label: '微信运输层 —— 出站通道 / 入站口 / 网关挂载', json: 'wechat-transport-hunks.json', whole: ['wechat-inbound.js', 'channels.wechat.js'] },
   { tag: 'P10', only: 'wechat-master', label: '微信 —— 主人接管开关 + 静态表情换动图 + 面板状态', json: 'wechat-master-hunks.json', whole: null },
-	{ tag: 'P18', only: 'proactive-norepeat', label: '主动开口别复读 —— 守卫 6 小时 + 主动间隔 3 真实小时 + 理由扰动', json: 'proactive-norepeat-hunks.json', whole: null },
-	{ tag: 'P34', only: 'addressing', label: '微信群「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她', json: 'addressing-hunks.json', whole: 'addressing.js' },
+  { tag: 'P11', only: 'behavior-tone', label: '语气收着点 —— 少摆大道理，括号动作只当神态', json: 'behavior-tone-hunks.json', whole: null },
+  { tag: 'P12', only: 'anti-template', label: '主动开口别交代来源 —— 去掉「刚看到个 / 听说」套话', json: 'anti-template-hunks.json', whole: null },
+  { tag: 'P13', only: 'wechat-groupname', label: '微信群标题用真实群名，不再显示数字群号', json: 'wechat-groupname-hunks.json', whole: null },
+  { tag: 'P14', only: 'moments', label: '朋友圈 —— dsh 出文案，鲸鱼只负责点发表', json: 'moments-hunks.json', whole: 'moments.js' },
+  { tag: 'P15', only: 'wechat-voice', label: '微信里也能发语音 —— [语音] 标记 + 合成下发', json: 'wechat-voice-hunks.json', whole: null },
+  { tag: 'P16', only: 'wechat-groupmatch', label: '群名匹配归一化 —— 带空格 / 符号也能对上', json: 'wechat-groupmatch-hunks.json', whole: null },
+  { tag: 'P17', only: 'wechat-services', label: '面板看微信链路状态 + 一键拉起', json: 'wechat-services-hunks.json', whole: 'wechat-services.js' },
+  { tag: 'P18', only: 'proactive-norepeat', label: '主动开口别复读 —— 守卫 6 小时 + 主动间隔 3 真实小时 + 理由扰动', json: 'proactive-norepeat-hunks.json', whole: null },
+  { tag: 'P19', only: 'share-talking', label: '分享时带上画面与热评，别只丢标题', json: 'share-talking-hunks.json', whole: null },
+  { tag: 'P20', only: 'wechat-consecutive', label: '微信连发几条短消息合并成一次发言', json: 'wechat-consecutive-hunks.json', whole: null },
+  { tag: 'P21', only: 'sticker-tagged-img', label: '带标签的表情写法在 QQ 侧被当文件名发出，改成正经图片写法', json: null, inline: 'patchStickerTaggedImg', whole: null },
+  { tag: 'P22', only: 'sticker-action', label: '两三个字的括号动作、看不懂的表情包不再单独发一条', json: null, inline: 'patchShortAction', whole: null },
+  { tag: 'P23', only: 'acp-strip', label: '内核压缩记账提示漏进正文时剥掉，只剩动作也不单发', json: null, inline: 'patchAcpStrip', whole: null },
+  { tag: 'P24', only: 'send-chance', label: '语音 / 表情的发送概率统一走配置 —— 小数与百分比都认', json: 'send-chance-hunks.json', whole: null },
+  { tag: 'P25a', only: 'chatstrict', label: '群消息回复被投到私聊 —— 出站严格比对会话 id', json: 'fishsoul/chat-strict-hunks.json', whole: null },
+  { tag: 'P25b', only: 'wechat-groupset', label: '微信群里就地改群设定（接话 / 备注）', json: 'wechat-groupset-hunks.json', whole: null },
+  { tag: 'P26', only: 'wechat-sameperson', label: '跨群同备注算同一个人 + 群列表就地改设定', json: 'wechat-sameperson-hunks.json', whole: null },
+  { tag: 'P27', only: 'voice-sticker', label: '语音 / 表情门控 —— 段内标记都认，一轮只掷一次，点名要就豁免', json: null, inline: 'patchVoiceStickerGate', whole: null },
+  { tag: 'P28', only: 'voice-must', label: '点名要语音时必须真发', json: 'voice-must-hunks.json', whole: null },
+  { tag: 'P29', only: 'voice-trace', label: '语音链路埋点 —— 能查为什么这轮没发出去', json: 'voice-trace-hunks.json', whole: null },
+  { tag: 'P30', only: 'voice-noecho', label: '别把自己的语音当成对方发来的', json: 'voice-noecho-hunks.json', whole: null },
+  { tag: 'P31', only: 'voice-noself', label: '不拿「嗓子哑」这类声音状态推脱', json: 'voice-noself-hunks.json', whole: null },
+  { tag: 'P32', only: 'ctx-recall', label: '上下文读不到就回捞持久存档，别静默空跑', json: 'ctx-recall-hunks.json', whole: null },
+  { tag: 'P33', only: 'ctx-selfcheck', label: '上下文投影缓存自检并落日志', json: 'ctx-selfcheck-hunks.json', whole: null },
+  { tag: 'P34', only: 'addressing', label: '群消息「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她', json: 'addressing-hunks.json', whole: null },
 ];
 
 const esc = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 async function load(p) {
-  try { return JSON.parse(await readFile(path.join(A, p), 'utf8')); }
-  catch (e) { throw new Error(`读不到 assets/${p}：${e.message}`); }
+  try {
+    const j = JSON.parse(await readFile(path.join(A, p), 'utf8'));
+    // 两种存法都收：裸数组，或 { version, hunks: [] }（fishsoul/chat-strict-hunks.json 是后者）
+    const arr = Array.isArray(j) ? j : j && Array.isArray(j.hunks) ? j.hunks : null;
+    if (!arr) throw new Error('顶层既不是数组也没有 hunks 字段');
+    return arr;
+  } catch (e) {
+    throw new Error(`读不到 assets/${p}：${e.message}`);
+  }
 }
 
 const SCRIPT_SRC = await readFile(path.join(ROOT, 'patch-fish-soul.mjs'), 'utf8');
@@ -91,6 +123,35 @@ function parseProbes() {
   return out;
 }
 
+/** 取 patch-fish-soul.mjs 中某个补丁函数体（function 行 → 下一个 function 行） */
+const SCRIPT = readFileSync(path.join(ROOT, 'patch-fish-soul.mjs'), 'utf8').split('\n');
+function inlineBody(fn) {
+  if (!fn) return [];
+  const start = SCRIPT.findIndex((l) => new RegExp('^function ' + fn + '\\(').test(l));
+  if (start < 0) return [];
+  let end = SCRIPT.length;
+  for (let i = start + 1; i < SCRIPT.length; i += 1) {
+    if (/^function \w+\(/.test(SCRIPT[i])) { end = i; break; }
+  }
+  return SCRIPT.slice(start, end);
+}
+/** 脚本内联组改了几处（replaceOnce / replaceFunction 调用数） */
+function countInline(fn) {
+  return inlineBody(fn).filter((l) => /replaceOnce\(|replaceFunction\(/.test(l)).length;
+}
+/** 脚本内联组动了哪些目标文件 */
+function inlineFiles(fn) {
+  const out = [];
+  for (const l of inlineBody(fn)) {
+    if (!/replaceOnce\(|replaceFunction\(/.test(l)) continue;
+    const m = l.match(/'((?:[\w-]+\/)*[\w.-]+\.js)'/);
+    if (m && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+const inlineTotal = GROUPS.filter((g) => g.inline && g.inline !== 'patchMeme')
+  .reduce((n, g) => n + countInline(g.inline), 0);
+
 const data = {};
 let total = 0;
 for (const g of GROUPS) {
@@ -102,7 +163,7 @@ for (const g of GROUPS) {
 const L = [];
 const w = (s = '') => L.push(s);
 
-w('# 补丁逐处清单（P1–P10）');
+w('# 补丁逐处清单（P1–P34）');
 w();
 w('> **本文件由 `tools/gen-patch-docs.mjs` 根据 `assets/*-hunks.json` 生成，请勿手改。**');
 w('> 锚点增删后跑 `node tools/gen-patch-docs.mjs` 重生成；`--check` 可校验是否与 JSON 一致。');
@@ -114,18 +175,19 @@ w();
 w('| 组 | `--only` 名 | 用途 | 锚点处数 | 整文件模块 | 数据文件 |');
 w('| --- | --- | --- | --- | --- | --- |');
 for (const g of GROUPS) {
-  const n = g.json ? data[g.json].length : null;
+  const n = g.json ? data[g.json].length : (g.inline ? countInline(g.inline) : null);
   const wholeCell = g.whole ? [].concat(g.whole).map((x) => `\`assets/${x}\` → 插件 \`lib/\``).join('<br>') : '—';
-  w(`| ${g.tag} | \`${g.only}\` | ${esc(g.label)} | ${n ?? '—'} | ${wholeCell} | ${g.json ? `\`assets/${g.json}\`` : '—'} |`);
+  const srcCell = g.json ? `\`assets/${g.json}\`` : (g.inline ? '脚本内联（无 JSON）' : '—');
+  w(`| ${g.tag} | \`${g.only}\` | ${esc(g.label)} | ${n ?? '—'} | ${wholeCell} | ${srcCell} |`);
 }
 w();
-w(`合计锚点 **${total} 处**，另有整文件模块 \`meme-bridge.js\` / \`plugins-route.js\` / \`douyin-proactive.js\`。`);
+w(`合计：JSON 锚点 **${total} 处** + 脚本内联 **${inlineTotal} 处**（P1 另计 ${countInline('patchMeme')} 处）；另有整文件投放模块 \`meme-bridge.js\` / \`plugins-route.js\` / \`douyin-proactive.js\` / \`client.wechat.js\` / \`wechat-inbound.js\` / \`channels/wechat.js\` / \`moments.js\` / \`wechat-services.js\`。`);
 w();
 w('每处补丁在运行时按四种判定之一处理：`PATCHED` 打上 / `ALREADY` 跳过 / `UPSTREAM` 上游已原生实现则自动退役 / `DRIFT` 锚点没了停手报错（见 README「用法」）。');
 w();
 
 for (const g of GROUPS) {
-  if (!g.json) {
+  if (!g.json && g.inline === 'patchMeme') {
     const calls = parseP1();
     const files = [...new Set(calls.map((c) => c.file))];
     w(`## ${g.tag} · ${esc(g.label)}（\`--only ${g.only}\`，${calls.length} 处 + 1 个新文件）`);
@@ -148,10 +210,20 @@ for (const g of GROUPS) {
     w();
     continue;
   }
+  if (!g.json) {
+    const files = inlineFiles(g.inline);
+    w(`## ${g.tag} · ${esc(g.label)}（\`--only ${g.only}\`，${countInline(g.inline)} 处）`);
+    w();
+    w(`这一组的改动**不放在 \`*-hunks.json\` 里**，直接写在 \`patch-fish-soul.mjs\` 的 \`${g.inline}()\` 内（\`replaceOnce\` / \`replaceFunction\`），逐处内容以脚本源码为准。`);
+    w();
+    w(`涉及文件：${files.length ? files.map((f) => '`lib/' + f + '`').join(' / ') : '—'}。`);
+    w();
+    continue;
+  }
   const arr = data[g.json];
   w(`## ${g.tag} · ${esc(g.label)}（\`--only ${g.only}\`，${arr.length} 处）`);
   w();
-  if (g.whole) w(`另有整文件模块：${[].concat(g.whole).map((x) => `\`assets/${x}\``).join(' / ')} → 插件 \`lib/\`（内容变了要同步升脚本里的版本戳，见维护约定）。\n`);
+  if (g.whole) w(`另有整文件模块：${[].concat(g.whole).map((x) => `\`assets/${x}\``).join(' / ')} → 插件 \`lib/\`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。\n`);
   w('| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |');
   w('| --- | --- | --- | --- | --- |');
   arr.forEach((h, i) => {

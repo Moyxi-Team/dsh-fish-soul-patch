@@ -1,7 +1,7 @@
 # app-triggered-boot.ps1
 # Brings the local fish-soul service stack up on demand - only after the user has
 # actually started DSH (DeepSeek Harness). Nothing here runs at logon any more:
-# the DSH profile plugin "dsh-boot-hooks" (C:\Users\Administrator\.dsh\boot-hooks)
+# the DSH profile plugin "dsh-boot-hooks" (<DSH_ROOT>\boot-hooks)
 # fires this script once per DSH launch.
 #
 # Stack this owns:
@@ -10,7 +10,8 @@
 # Both watchdogs are resident loops with their own named mutex, so launching them
 # repeatedly is harmless; they also exit by themselves once DSH is gone.
 $ErrorActionPreference = 'Continue'
-$root = 'C:\Users\Administrator\.dsh'
+# DSH root: %DSH_ROOT% if set, otherwise <user profile>\.dsh - keeps this repo machine-agnostic
+$root = if ($env:DSH_ROOT) { $env:DSH_ROOT } else { Join-Path $env:USERPROFILE '.dsh' }
 $log  = Join-Path $root 'app-triggered-boot.log'
 $lock = Join-Path $root 'app-triggered-boot.lock'
 

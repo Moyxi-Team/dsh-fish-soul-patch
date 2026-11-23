@@ -26,12 +26,13 @@
 
 $ErrorActionPreference = 'Continue'
 
-$dshDir = 'C:\Users\Administrator\.dsh'
+# DSH root: %DSH_ROOT% if set, otherwise <user profile>\.dsh - keeps this repo machine-agnostic
+$dshDir = if ($env:DSH_ROOT) { $env:DSH_ROOT } else { Join-Path $env:USERPROFILE '.dsh' }
 $log = Join-Path $dshDir 'wechat-stack-watchdog.log'
 $stateFile = Join-Path $dshDir 'wechat-stack-watchdog.state.json'
 $launcherVbs = Join-Path $dshDir 'wechat-bridge-start.vbs'
 
-$WA = 'E:\ruanjian\WeChatAgent'
+$WA = if ($env:WECHATAGENT_ROOT) { $env:WECHATAGENT_ROOT } else { Join-Path $env:USERPROFILE 'WeChatAgent' }
 $work = Join-Path $WA 'data\workspace'
 $stateDir = Join-Path $work 'state'
 $runtimeJson = Join-Path $stateDir 'runtime.json'

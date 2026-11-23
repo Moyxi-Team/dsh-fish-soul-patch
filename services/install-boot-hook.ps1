@@ -6,11 +6,14 @@
 # this script puts back everything the hook needs. It touches nothing else, and it is
 # safe to run any number of times - DSH does not need to be closed.
 #
-# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\Administrator\.dsh\install-boot-hook.ps1
+# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File <DSH_ROOT>\install-boot-hook.ps1
 $ErrorActionPreference = 'Stop'
 
-$root    = 'C:\Users\Administrator\.dsh'
+# DSH root: %DSH_ROOT% if set, otherwise <user profile>\.dsh - keeps this repo machine-agnostic
+$root = if ($env:DSH_ROOT) { $env:DSH_ROOT } else { Join-Path $env:USERPROFILE '.dsh' }
 $pkgDir  = Join-Path $root 'boot-hooks'
+# pnpm 'link:' specifier for the plugin dir, derived from $root (no hard-coded user path)
+$linkSpec = 'link:' + ($root -replace '\\', '/') + '/boot-hooks'
 $profile = Join-Path $root 'profiles\desktop'
 $pkgJson = Join-Path $profile 'package.json'
 $lockYml = Join-Path $profile 'pnpm-lock.yaml'
@@ -41,7 +44,7 @@ Copy-Item $pkgJson ($pkgJson + '.bak-boothook-' + $stamp) -Force
 $json = Get-Content $pkgJson -Raw -Encoding UTF8 | ConvertFrom-Json
 $changed = $false
 if ($json.dependencies.PSObject.Properties.Name -notcontains 'dsh-boot-hooks') {
-  $json.dependencies | Add-Member -MemberType NoteProperty -Name 'dsh-boot-hooks' -Value 'link:C:/Users/Administrator/.dsh/boot-hooks'
+  $json.dependencies | Add-Member -MemberType NoteProperty -Name 'dsh-boot-hooks' -Value $linkSpec
   $changed = $true
   Say '[fix] added dsh-boot-hooks to dependencies'
 }
@@ -64,8 +67,8 @@ if ($lockText -notmatch 'dsh-boot-hooks:') {
   Copy-Item $lockYml ($lockYml + '.bak-boothook-' + $stamp) -Force
   $entry = @"
       dsh-boot-hooks:
-        specifier: link:C:/Users/Administrator/.dsh/boot-hooks
-        version: link:C:/Users/Administrator/.dsh/boot-hooks
+        specifier: $linkSpec
+        version: $linkSpec
 "@
   # insert right before the first existing "      <name>:" dependency block
   $lockText = [regex]::Replace($lockText, "(?m)^(      [A-Za-z@][^:\r\n]*:\r?\n        specifier:)", ($entry + "`r`n" + '$1'), 1)

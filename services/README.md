@@ -34,16 +34,19 @@ DSH 启动
 
 ## 三、首次安装
 
+下面的 `$dsh` 指 DSH 配置根：设了 `DSH_ROOT` 就用它，否则用 `%USERPROFILE%\.dsh`（脚本内部也是这个规则，图省事可直接把 `$dsh` 换成你的实际路径）。
+
 ```powershell
+$dsh = if ($env:DSH_ROOT) { $env:DSH_ROOT } else { Join-Path $env:USERPROFILE '.dsh' }
 # 1) 把 boot-hooks\ 放到 DSH 目录下（插件必须住在 node_modules 之外，pnpm 更新删不掉它）
-New-Item -ItemType Directory -Force C:\Users\Administrator\.dsh\boot-hooks
-Copy-Item .\boot-hooks\* C:\Users\Administrator\.dsh\boot-hooks\ -Force
+New-Item -ItemType Directory -Force "$dsh\boot-hooks"
+Copy-Item .\boot-hooks\* "$dsh\boot-hooks\" -Force
 
 # 2) 把 .ps1 / .vbs 平铺到 DSH 目录（脚本内部按这个位置找同级文件）
-Copy-Item .\*.ps1, .\*.vbs C:\Users\Administrator\.dsh\ -Force
+Copy-Item .\*.ps1, .\*.vbs "$dsh\" -Force
 
 # 3) 注册插件（幂等，可反复跑；DSH 开着也能跑）
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\Administrator\.dsh\install-boot-hook.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File "$dsh\install-boot-hook.ps1"
 
 # 4) 重启一次 DSH，让 cordis 加载插件
 ```
@@ -63,14 +66,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\Administrator\.dsh\
 
 ```powershell
 # 插件被 cordis 加载了吗（每次 DSH 启动追加一行）
-Get-Content C:\Users\Administrator\.dsh\boot-hooks\loaded.log -Tail 5
+Get-Content "$dsh\boot-hooks\loaded.log" -Tail 5
 
 # 触发脚本跑了吗（含去抖跳过、端口判定）
-Get-Content C:\Users\Administrator\.dsh\app-triggered-boot.log -Tail 20
+Get-Content "$dsh\app-triggered-boot.log" -Tail 20
 
 # 两个 watchdog 的状态与日志
-Get-Content C:\Users\Administrator\.dsh\fish-stack-watchdog.log -Tail 20
-Get-Content C:\Users\Administrator\.dsh\wechat-stack-watchdog.log -Tail 20
+Get-Content "$dsh\fish-stack-watchdog.log" -Tail 20
+Get-Content "$dsh\wechat-stack-watchdog.log" -Tail 20
 
 # 端口是否都在听
 netstat -ano | findstr /R "17890 3001 8791 11229 11234"
@@ -91,28 +94,43 @@ Get-CimInstance Win32_Process |
 #    profiles\desktop\pnpm-lock.yaml → 删 dsh-boot-hooks 那段 importer
 #    profiles\desktop\node_modules\dsh-boot-hooks（junction，直接删链接即可，别删目标目录）
 
-# 3) 彻底不要了：删 C:\Users\Administrator\.dsh\boot-hooks\ 与本目录复制过去的 .ps1/.vbs
+# 3) 彻底不要了：删 `$dsh\boot-hooks\` 与本目录复制过去的 .ps1/.vbs
 ```
 
 **注意不要**再往这三个地方加回自启，否则等于把「登录即起」又装回来：`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`、任务计划程序里的 `DSH-*`、`shell:startup` 里的 vbs。
 
-## 六、换机器要改的硬编码路径
+## 六、与机器相关的路径
 
-脚本是照本机环境写死的（`C:\Users\Administrator\.dsh`），换用户名/换盘符必须逐处改：
+脚本里没有任何写死的用户目录。DSH 配置根与三个组件安装位置都按「环境变量优先，未设置则用通用猜测」解析：
 
-| 出现在 | 硬编码 | 含义 |
+| 变量 | 影响谁 | 不设时的默认值 |
 | --- | --- | --- |
-| 全部脚本 | `C:\Users\Administrator\.dsh` | DSH 配置根（`$root` / `$dshDir`） |
-| `boot-hooks.mjs` | 同上 + `C:\Windows\System32\wscript.exe` | 触发入口与 vbs 解释器 |
-| `fish-stack-watchdog.ps1` | `C:\Program Files\nodejs\node.exe`、`C:\SnowLuma\node.exe`、`C:\Users\Administrator\.dsh\voice-rotate-proxy.mjs`、`...\douyin-duty\webhook-sink.mjs` | 各服务解释器与入口 |
-| `wechat-bridge-start.ps1` | `E:\ruanjian\WeChatAgent` | WechatAgent 安装目录（`data\runtimes` 里挑能 `require('node:sqlite')` 的 node） |
-| `wechat-stack-watchdog.ps1` | `...\components\qq-bridge`、`scripts\ensure-fish-soul-link.mjs` | 桥本体与接线修复脚本（都在 WechatAgent 侧） |
+| `DSH_ROOT` | 全部 `.ps1` / `.vbs` / `boot-hooks.mjs` | `%USERPROFILE%\.dsh` |
+| `WECHATAGENT_ROOT` | `wechat-bridge-start.ps1`、`wechat-stack-watchdog.ps1` | `%USERPROFILE%\WechatAgent` |
+| `WHALEGIRL_ROOT` | `wechat-bridge-guard.ps1` | `%USERPROFILE%\WhaleGirl` |
+| `SNOWLUMA_ROOT` | `fish-stack-watchdog.ps1`（`$SNOW_NODE` 由它拼出） | `%USERPROFILE%\SnowLuma` |
+| `NODE_EXE` | `fish-stack-watchdog.ps1`、`wechat-bridge-guard.ps1` | `C:\Program Files\nodejs\node.exe` |
+
+组件不在默认位置时，装完先设一次（用户级，重开终端生效）：
+
+```powershell
+[Environment]::SetEnvironmentVariable('WECHATAGENT_ROOT', 'D:\你的路径\WechatAgent', 'User')
+[Environment]::SetEnvironmentVariable('WHALEGIRL_ROOT',   'D:\你的路径\WhaleGirl',   'User')
+[Environment]::SetEnvironmentVariable('SNOWLUMA_ROOT',    'D:\你的路径\SnowLuma',    'User')
+```
+
+取法示例（`boot-hooks.mjs` 内部）：`process.env.DSH_ROOT || path.join(os.homedir(), '.dsh')`。
+
+还剩两处不在本目录管辖范围、但换机要注意：
+
+- `boot-hooks/cordis.patch.yml` 里注册插件用的是绝对路径 `file:///<DSH_ROOT>/boot-hooks/boot-hooks.mjs`，把 `<DSH_ROOT>` 换成实际路径（正斜杠）。
+- 补丁仓 `assets/*-hunks.json` 的部分补丁载荷里带日志/缓存目录常量（如 `~/.dsh/logs`），由补丁脚本写进插件源码，与本目录脚本无关。
 
 密钥不落盘：`wechat-bridge-start.ps1` 的 `SOCIAL_DSH_TOKEN` 是从 `WechatAgent\data\workspace\state\social-dsh-token.txt` 现读的，仓库里没有任何 token。
 
 ## 七、和补丁仓的关系
 
-`services/` 只放「让服务活起来」的脚本，**不改 dsh-fish-soul 本体**，跟 `patch-fish-soul.mjs` 的补丁（P1~P10）互不依赖：
+`services/` 只放「让服务活起来」的脚本，**不改 dsh-fish-soul 本体**，跟 `patch-fish-soul.mjs` 的补丁（P1~P34，见 [../docs/patches.md](../docs/patches.md)）互不依赖：
 
 * 插件升级/重装**不会**影响这里（`boot-hooks` 在 node_modules 之外，watchdog 只是外部进程）；
 * 重打补丁**也不会**动这里；
@@ -120,7 +138,7 @@ Get-CimInstance Win32_Process |
 
 ## 八、入库校验（2026-11-12）
 
-`services/` 里 13 个脚本（含 `boot-hooks/` 三个）与本机 `C:\Users\Administrator\.dsh\` 下的实际运行版本逐文件 MD5 相同，逐项结果：
+`services/` 里 13 个脚本（含 `boot-hooks/` 三个）与本机 `%DSH_ROOT%\` 下的实际运行版本逐文件 MD5 相同，逐项结果：
 
 ```text
 app-triggered-boot.ps1 / .vbs   一致
@@ -132,4 +150,6 @@ start-fish-stack-now.vbs        一致
 boot-hooks\boot-hooks.mjs / cordis.patch.yml / package.json  一致
 ```
 
-也就是说：**仓库里这一份就是当前正在跑的那一份**，换机照 README 里的硬编码路径表改完、`install-boot-hook.ps1` 跑一次即可。
+也就是说：**仓库里这一份就是当前正在跑的那一份**，换机按第六节的清单改完、`install-boot-hook.ps1` 跑一次即可。
+
+> 2026-11-23 起脚本里的 DSH 根目录改为按 `DSH_ROOT` / `USERPROFILE` 解析、`boot-hooks.mjs` 也改用环境变量，所以仓库版本与本机 `$dsh` 下的旧副本不再逐字节一致；重新把 `services\` 覆盖复制一次即可同步（行为不变，只是去掉硬编码）。

@@ -5,12 +5,15 @@
 # loop, so there is no "guard the guard" recursion).
 $ErrorActionPreference = 'Continue'
 
-$WG_ROOT  = 'E:\ruanjian\WhaleGirl'
+$WG_ROOT  = if ($env:WHALEGIRL_ROOT) { $env:WHALEGIRL_ROOT } else { Join-Path $env:USERPROFILE 'WhaleGirl' }
 $LAUNCHER = Join-Path $WG_ROOT 'WhaleLauncher.exe'
 $PY_BIN   = Join-Path $WG_ROOT 'runtime\python\python.exe'
-$NODE_BIN = 'C:\Program Files\nodejs\node.exe'
+$NODE_BIN = if ($env:NODE_EXE) { $env:NODE_EXE } else { 'C:\Program Files\nodejs\node.exe' }
 if (-not (Test-Path $NODE_BIN)) { $NODE_BIN = Join-Path $WG_ROOT 'runtime\node\node.exe' }
-$log      = 'C:\Users\Administrator\.dsh\wechat-bridge-guard.log'
+# DSH root: %DSH_ROOT% if set, otherwise <user profile>\.dsh - keeps this repo machine-agnostic
+$dshDir = if ($env:DSH_ROOT) { $env:DSH_ROOT } else { Join-Path $env:USERPROFILE '.dsh' }
+
+$log      = (Join-Path $dshDir 'wechat-bridge-guard.log')
 
 function Write-Log([string]$msg) {
   try {

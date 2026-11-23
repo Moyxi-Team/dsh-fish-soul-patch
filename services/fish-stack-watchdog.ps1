@@ -17,22 +17,25 @@
 #   * Log lines are written on transitions only, so the file stays readable.
 
 $ErrorActionPreference = 'Continue'
-$log = 'C:\Users\Administrator\.dsh\fish-stack-watchdog.log'
-$stateFile = 'C:\Users\Administrator\.dsh\fish-stack-watchdog.state.json'
+# DSH root: %DSH_ROOT% if set, otherwise <user profile>\.dsh - keeps this repo machine-agnostic
+$dshDir = if ($env:DSH_ROOT) { $env:DSH_ROOT } else { Join-Path $env:USERPROFILE '.dsh' }
+
+$log = (Join-Path $dshDir 'fish-stack-watchdog.log')
+$stateFile = (Join-Path $dshDir 'fish-stack-watchdog.state.json')
 
 $VOICE_PORT = 17890
 $QQ_PORT = 3001
 # Douyin webhook sink (formerly a Startup-folder autostart entry of its own).
 $SINK_PORT = 8791
-$SINK_VBS = 'C:\Users\Administrator\.dsh\start-douyin-sink.vbs'
-$SINK_SCRIPT = 'C:\Users\Administrator\.dsh\douyin-duty\webhook-sink.mjs'
+$SINK_VBS = (Join-Path $dshDir 'start-douyin-sink.vbs')
+$SINK_SCRIPT = (Join-Path $dshDir 'douyin-duty\webhook-sink.mjs')
 $HOST_GRACE_MINUTES = 5
-$VOICE_NODE = 'C:\Program Files\nodejs\node.exe'
-$VOICE_SCRIPT = 'C:\Users\Administrator\.dsh\voice-rotate-proxy.mjs'
-$SNOW_NODE = 'C:\SnowLuma\node.exe'
-$SNOW_DIR = 'C:\SnowLuma'
+$VOICE_NODE = if ($env:NODE_EXE) { $env:NODE_EXE } else { 'C:\Program Files\nodejs\node.exe' }
+$VOICE_SCRIPT = (Join-Path $dshDir 'voice-rotate-proxy.mjs')
+$SNOW_NODE = (Join-Path $SNOW_DIR 'node.exe')
+$SNOW_DIR = if ($env:SNOWLUMA_ROOT) { $env:SNOWLUMA_ROOT } else { Join-Path $env:USERPROFILE 'SnowLuma' }
 # Node that has node:sqlite (the DSH primary runtime), for the session-size guard.
-$SCRIPT_NODE = 'C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
+$SCRIPT_NODE = (Join-Path $dshDir 'dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe')
 
 # Launch one of the side-car services with NO console window, and outside this script's
 # own process tree.
@@ -49,13 +52,13 @@ $SCRIPT_NODE = 'C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dep
 #      spawned node, and WMI parentage (WmiPrvSE) is gone right after, so nothing is pinned.
 #
 # The two VBS files are hard-coded command lines, so no quoting gymnastics are involved:
-#   C:\Users\Administrator\.dsh\start-voice-proxy.vbs
-#   C:\Users\Administrator\.dsh\start-snowluma.vbs
+#   <DSH_ROOT>\start-voice-proxy.vbs
+#   <DSH_ROOT>\start-snowluma.vbs
 function Start-Hidden([string]$vbsPath) {
   try {
     if (-not (Test-Path $vbsPath)) { Write-Log ("launcher missing: " + $vbsPath); return 0 }
     $cmd = 'C:\Windows\System32\wscript.exe //B //Nologo "' + $vbsPath + '"'
-    $r = ([wmiclass]'\\.\root\cimv2:Win32_Process').Create($cmd, 'C:\Users\Administrator\.dsh')
+    $r = ([wmiclass]'\\.\root\cimv2:Win32_Process').Create($cmd, $dshDir)
     if ($r.ReturnValue -ne 0) { Write-Log ("spawn failed rc=" + $r.ReturnValue + " vbs=" + $vbsPath) }
     return [int]$r.ProcessId
   } catch {
@@ -204,7 +207,7 @@ while ($true) {
       if ($state.voiceUp -ne $true) { $state.voiceUp = $true; Save-State }
     } elseif ((Test-Path $VOICE_NODE) -and (Test-Path $VOICE_SCRIPT)) {
       $state.voiceUp = $false
-      $null = Start-Hidden 'C:\Users\Administrator\.dsh\start-voice-proxy.vbs'
+      $null = Start-Hidden (Join-Path $dshDir 'start-voice-proxy.vbs')
       for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Milliseconds 500
         if (Test-Port $VOICE_PORT) { break }
@@ -235,7 +238,7 @@ while ($true) {
       $state.snowUp = $false
       $null = Remove-SnowLuma
       Start-Sleep -Milliseconds 800
-      $null = Start-Hidden 'C:\Users\Administrator\.dsh\start-snowluma.vbs'
+      $null = Start-Hidden (Join-Path $dshDir 'start-snowluma.vbs')
       $bound = $false
       for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep -Seconds 1
@@ -278,7 +281,7 @@ while ($true) {
     # creation with "拒绝访问", and it also removed the tasks that used to exist), so the
     # 50-minute refresh that used to be its own task lives here instead: a hidden
     # wscript run every 45 minutes. refresh-token-hidden.vbs itself waits for node and
-    # appends to C:\Users\Administrator\.dsh\tools\refresh-token.log.
+    # appends to <DSH_ROOT>\tools\refresh-token.log.
     $nowUtc = (Get-Date).ToUniversalTime()
     $lastRefresh = $state.lastTokenRefresh
     $due = $true
@@ -286,7 +289,7 @@ while ($true) {
       try { $due = ($nowUtc - [datetime]::Parse($lastRefresh, $null, 'RoundtripKind')).TotalMinutes -ge 45 } catch { $due = $true }
     }
     if ($due) {
-      $refreshVbs = 'C:\Users\Administrator\.dsh\tools\refresh-token-hidden.vbs'
+      $refreshVbs = (Join-Path $dshDir 'tools\refresh-token-hidden.vbs')
       if (Test-Path $refreshVbs) {
         $null = Start-Hidden $refreshVbs
         $state.lastTokenRefresh = $nowUtc.ToString('o')
@@ -306,7 +309,7 @@ while ($true) {
       try { $wgDue = ($wgNow - [datetime]::Parse($state.lastWhalegirlPatch, $null, 'RoundtripKind')).TotalMinutes -ge 10 } catch { $wgDue = $true }
     }
     if ($wgDue) {
-      $wgPatcher = 'C:\Users\Administrator\.dsh\patches\dsh-fish-soul-patch\patch-whalegirl.mjs'
+      $wgPatcher = (Join-Path $dshDir 'patches\dsh-fish-soul-patch\patch-whalegirl.mjs')
       if ((Test-Path $wgPatcher) -and (Test-Path $VOICE_NODE)) {
         try {
           $wgOut = (& $VOICE_NODE $wgPatcher 2>&1) -join ' '
@@ -331,7 +334,7 @@ while ($true) {
       try { $checkDue = ($nowCheck - [datetime]::Parse($lastCheck, $null, 'RoundtripKind')).TotalMinutes -ge 5 } catch { $checkDue = $true }
     }
     if ($checkDue) {
-      $watchScript = 'C:\Users\Administrator\.dsh\im\_session_watch.mjs'
+      $watchScript = (Join-Path $dshDir 'im\_session_watch.mjs')
       if ((Test-Path $watchScript) -and (Test-Path $SCRIPT_NODE)) {
         try {
           $out = & $SCRIPT_NODE $watchScript 2>&1
@@ -364,7 +367,7 @@ while ($true) {
         if ($outDead) { $which += '8899' }
         $state.bridgeGuardFails = [Math]::Min($bgFails + 1, 6)
         Write-Log ('bridge-guard: port dead -> ' + ($which -join '+') + ', spawning repair pass (fail ' + $state.bridgeGuardFails + ', next check in ' + $bgInterval + 's)')
-        $null = Start-Hidden 'C:\Users\Administrator\.dsh\wechat-bridge-guard.vbs'
+        $null = Start-Hidden (Join-Path $dshDir 'wechat-bridge-guard.vbs')
       } elseif ($bgFails -ne 0) {
         $state.bridgeGuardFails = 0
         Write-Log 'bridge-guard: all ports healthy again, backoff reset'
@@ -381,7 +384,7 @@ while ($true) {
   Write-Log ("FATAL: " + $_.Exception.Message + " - handing over to a fresh copy")
   try { $mutex.ReleaseMutex() } catch { }
   try { $mutex.Dispose() } catch { }
-  $null = Start-Hidden 'C:\Users\Administrator\.dsh\fish-stack-watchdog.vbs'
+  $null = Start-Hidden (Join-Path $dshDir 'fish-stack-watchdog.vbs')
   exit 1
 }
 

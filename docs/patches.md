@@ -1,4 +1,4 @@
-# 补丁逐处清单（P1–P10）
+# 补丁逐处清单（P1–P34）
 
 > **本文件由 `tools/gen-patch-docs.mjs` 根据 `assets/*-hunks.json` 生成，请勿手改。**
 > 锚点增删后跑 `node tools/gen-patch-docs.mjs` 重生成；`--check` 可校验是否与 JSON 一致。
@@ -8,7 +8,7 @@
 
 | 组 | `--only` 名 | 用途 | 锚点处数 | 整文件模块 | 数据文件 |
 | --- | --- | --- | --- | --- | --- |
-| P1 | `meme` | 借 dsh-meme 的表情库 | — | `assets/meme-bridge.js` → 插件 `lib/` | — |
+| P1 | `meme` | 借 dsh-meme 的表情库（只读取图桥） | 22 | `assets/meme-bridge.js` → 插件 `lib/` | 脚本内联（无 JSON） |
 | P2 | `douyin` | douyin-social —— 回评论发不出 / 图文无 BGM | 6 | — | `assets/douyin-hunks.json` |
 | P3 | `remount` | index —— 热更新后人格卡 + 记忆块掉线 | 3 | — | `assets/index-hunks.json` |
 | P4 | `plugins` | 设置 → 系统 → 已装插件 | 5 | `assets/plugins-route.js` → 插件 `lib/` | `assets/plugins-hunks.json` |
@@ -16,16 +16,39 @@
 | P6 | `share` | 刷到有意思的就发给你 → 视频卡片 | 9 | — | `assets/share-hunks.json` |
 | P7 | `wechat` | 微信（WechatAgent）↔ 人格记忆互通 | 26 | — | `assets/wechat-hunks.json` |
 | P8 | `wechat-pane` | 平台 → 微信设置页 + 表情只发动图 | 28 | `assets/client.wechat.js` → 插件 `lib/` | `assets/wechat-pane-hunks.json` |
-| P9 | `wechat-transport` | 微信运输层 —— 出站通道 / 入站口 / 网关挂载 | 24 | `assets/wechat-inbound.js` → 插件 `lib/`<br>`assets/channels/wechat.js` → 插件 `lib/` | `assets/wechat-transport-hunks.json` |
+| P9 | `wechat-transport` | 微信运输层 —— 出站通道 / 入站口 / 网关挂载 | 24 | `assets/wechat-inbound.js` → 插件 `lib/`<br>`assets/channels.wechat.js` → 插件 `lib/` | `assets/wechat-transport-hunks.json` |
 | P10 | `wechat-master` | 微信 —— 主人接管开关 + 静态表情换动图 + 面板状态 | 11 | — | `assets/wechat-master-hunks.json` |
+| P11 | `behavior-tone` | 语气收着点 —— 少摆大道理，括号动作只当神态 | 2 | — | `assets/behavior-tone-hunks.json` |
+| P12 | `anti-template` | 主动开口别交代来源 —— 去掉「刚看到个 / 听说」套话 | 5 | — | `assets/anti-template-hunks.json` |
+| P13 | `wechat-groupname` | 微信群标题用真实群名，不再显示数字群号 | 7 | — | `assets/wechat-groupname-hunks.json` |
+| P14 | `moments` | 朋友圈 —— dsh 出文案，鲸鱼只负责点发表 | 2 | `assets/moments.js` → 插件 `lib/` | `assets/moments-hunks.json` |
+| P15 | `wechat-voice` | 微信里也能发语音 —— [语音] 标记 + 合成下发 | 4 | — | `assets/wechat-voice-hunks.json` |
+| P16 | `wechat-groupmatch` | 群名匹配归一化 —— 带空格 / 符号也能对上 | 1 | — | `assets/wechat-groupmatch-hunks.json` |
+| P17 | `wechat-services` | 面板看微信链路状态 + 一键拉起 | 2 | `assets/wechat-services.js` → 插件 `lib/` | `assets/wechat-services-hunks.json` |
 | P18 | `proactive-norepeat` | 主动开口别复读 —— 守卫 6 小时 + 主动间隔 3 真实小时 + 理由扰动 | 8 | — | `assets/proactive-norepeat-hunks.json` |
-| P34 | `addressing` | 微信群「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她 | 8 | `assets/addressing.js` → 插件 `lib/` | `assets/addressing-hunks.json` |
+| P19 | `share-talking` | 分享时带上画面与热评，别只丢标题 | 8 | — | `assets/share-talking-hunks.json` |
+| P20 | `wechat-consecutive` | 微信连发几条短消息合并成一次发言 | 3 | — | `assets/wechat-consecutive-hunks.json` |
+| P21 | `sticker-tagged-img` | 带标签的表情写法在 QQ 侧被当文件名发出，改成正经图片写法 | 1 | — | 脚本内联（无 JSON） |
+| P22 | `sticker-action` | 两三个字的括号动作、看不懂的表情包不再单独发一条 | 4 | — | 脚本内联（无 JSON） |
+| P23 | `acp-strip` | 内核压缩记账提示漏进正文时剥掉，只剩动作也不单发 | 2 | — | 脚本内联（无 JSON） |
+| P24 | `send-chance` | 语音 / 表情的发送概率统一走配置 —— 小数与百分比都认 | 13 | — | `assets/send-chance-hunks.json` |
+| P25a | `chatstrict` | 群消息回复被投到私聊 —— 出站严格比对会话 id | 1 | — | `assets/fishsoul/chat-strict-hunks.json` |
+| P25b | `wechat-groupset` | 微信群里就地改群设定（接话 / 备注） | 5 | — | `assets/wechat-groupset-hunks.json` |
+| P26 | `wechat-sameperson` | 跨群同备注算同一个人 + 群列表就地改设定 | 5 | — | `assets/wechat-sameperson-hunks.json` |
+| P27 | `voice-sticker` | 语音 / 表情门控 —— 段内标记都认，一轮只掷一次，点名要就豁免 | 3 | — | 脚本内联（无 JSON） |
+| P28 | `voice-must` | 点名要语音时必须真发 | 1 | — | `assets/voice-must-hunks.json` |
+| P29 | `voice-trace` | 语音链路埋点 —— 能查为什么这轮没发出去 | 6 | — | `assets/voice-trace-hunks.json` |
+| P30 | `voice-noecho` | 别把自己的语音当成对方发来的 | 1 | — | `assets/voice-noecho-hunks.json` |
+| P31 | `voice-noself` | 不拿「嗓子哑」这类声音状态推脱 | 4 | — | `assets/voice-noself-hunks.json` |
+| P32 | `ctx-recall` | 上下文读不到就回捞持久存档，别静默空跑 | 4 | — | `assets/ctx-recall-hunks.json` |
+| P33 | `ctx-selfcheck` | 上下文投影缓存自检并落日志 | 5 | — | `assets/ctx-selfcheck-hunks.json` |
+| P34 | `addressing` | 群消息「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她 | 9 | — | `assets/addressing-hunks.json` |
 
-合计锚点 **153 处**，另有整文件模块 `meme-bridge.js` / `plugins-route.js` / `douyin-proactive.js`。
+合计：JSON 锚点 **233 处** + 脚本内联 **10 处**（P1 另计 22 处）；另有整文件投放模块 `meme-bridge.js` / `plugins-route.js` / `douyin-proactive.js` / `client.wechat.js` / `wechat-inbound.js` / `channels/wechat.js` / `moments.js` / `wechat-services.js`。
 
 每处补丁在运行时按四种判定之一处理：`PATCHED` 打上 / `ALREADY` 跳过 / `UPSTREAM` 上游已原生实现则自动退役 / `DRIFT` 锚点没了停手报错（见 README「用法」）。
 
-## P1 · 借 dsh-meme 的表情库（`--only meme`，22 处 + 1 个新文件）
+## P1 · 借 dsh-meme 的表情库（只读取图桥）（`--only meme`，22 处 + 1 个新文件）
 
 这一组的改动**不放在 `*-hunks.json` 里**，直接写在 `patch-fish-soul.mjs` 的 `patchMeme()` 内（`replaceOnce` / `replaceFunction`），下面按脚本源码逐处列出。
 
@@ -126,7 +149,7 @@ sectionsMounted.set(id, agent.ctx);
 
 ## P4 · 设置 → 系统 → 已装插件（`--only plugins`，5 处）
 
-另有整文件模块：`assets/plugins-route.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
+另有整文件模块：`assets/plugins-route.js` → 插件 `lib/`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。
 
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
 | --- | --- | --- | --- | --- |
@@ -160,7 +183,7 @@ if (await handlePluginsRoute({ method, path, req, send, sameOrigin })) return;
 
 ## P5 · 抖音 —— 主动给互关好友发私信（`--only dm`，25 处）
 
-另有整文件模块：`assets/douyin-proactive.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
+另有整文件模块：`assets/douyin-proactive.js` → 插件 `lib/`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。
 
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
 | --- | --- | --- | --- | --- |
@@ -443,7 +466,7 @@ if (replyIsWechat) {
 
 ## P8 · 平台 → 微信设置页 + 表情只发动图（`--only wechat-pane`，28 处）
 
-另有整文件模块：`assets/client.wechat.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
+另有整文件模块：`assets/client.wechat.js` → 插件 `lib/`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。
 
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
 | --- | --- | --- | --- | --- |
@@ -569,7 +592,7 @@ FS-WECHAT-PANE-2
 
 ## P9 · 微信运输层 —— 出站通道 / 入站口 / 网关挂载（`--only wechat-transport`，24 处）
 
-另有整文件模块：`assets/wechat-inbound.js` / `assets/channels/wechat.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
+另有整文件模块：`assets/wechat-inbound.js` / `assets/channels.wechat.js` → 插件 `lib/`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。
 
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
 | --- | --- | --- | --- | --- |
@@ -828,6 +851,186 @@ masterTakeover: body.masterTakeover === undefined
 
 </details>
 
+## P11 · 语气收着点 —— 少摆大道理，括号动作只当神态（`--only behavior-tone`，2 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `behavior-tone-softer` | `lib/behavior.js` | 提示词 [说话方式] —— 允许关心、语气软一点（但不肉麻不凑甜话） | — |
+| 2 | `behavior-guard-master` | `lib/behavior.js` | 提示词新增 [护主] —— 有人阴阳嘉新就顶回去，但不提“主人”、不解释关系 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# behavior-tone-softer
+但关心要说出来
+
+# behavior-guard-master
+[护主] 谁拿嘉新阴阳
+
+```
+
+</details>
+
+## P12 · 主动开口别交代来源 —— 去掉「刚看到个 / 听说」套话（`--only anti-template`，5 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `anti-template-no-source` | `lib/behavior.js` | 提示词新增 [别交代来源] —— 不许用“刚看到/刚刷到/刚发现”起头讲看到的事，也不交代消息来源 | — |
+| 2 | `anti-template-proactive` | `lib/gateway.js` | 主动开口（QQ/微信/B站/桌面）—— 开头三条死规矩，禁“刚看到个/刚刷到”模板 | — |
+| 3 | `anti-template-douyin-dm` | `lib/gateway.js` | 抖音私信跟话 —— 开头禁“刚看到/发了条/给你看个” | — |
+| 4 | `anti-template-share` | `lib/life.js` | 分享由头 —— 措辞中性化，禁“刚刷到”起头、不交代来源 | — |
+| 5 | `anti-template-social-regex` | `lib/social.js` | 套话检测正则扩容（上游已删除该检测 → 自动退役） | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# anti-template-no-source
+out.push('[别交代来源] 别用“刚看到、刚刷到、刚发现、刚听说、今天看
+
+# anti-template-proactive
+开头三条死规矩：第一句不许用「刚、刚刚、刚才、今天、最近」打头再说看到、刷到、发现
+
+# anti-template-douyin-dm
+开头别用「刚看到、刚刷到、刷到个、看到一个、发了条、给你看个、分享个」这类起手
+
+# anti-template-share
+开口别用"刚看到、看到、刷到、刚刷到、刚发现、给你分享、分享个"这类起头
+
+# anti-template-social-regex
+return /^(我)?(刚才|刚刚|刚|今天|最近)?(刷到|刷了|刷着|看
+
+```
+
+</details>
+
+## P13 · 微信群标题用真实群名，不再显示数字群号（`--only wechat-groupname`，7 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `wechat-inbound-groupname` | `lib/gateway.js` | 微信入站：收下 conversation_name / groupName / chat_title，消息对象带上名字 | — |
+| 2 | `wechat-dispatch-title` | `lib/gateway.js` | dispatch：微信群把群名一起交给 ensureSession，建会话时标题就是群名 | — |
+| 3 | `wechat-dispatchinner-title` | `lib/gateway.js` | dispatchInner：本轮 chat 也带群名（回复时的标题 / 记账都按它） | — |
+| 4 | `wechat-retitle-method` | `lib/gateway.js` | 新增 retitleWechatSession：群与私聊的会话标题都改成真名字（群名 / 好友备注） | — |
+| 5 | `wechat-retitle-on-resume` | `lib/gateway.js` | 恢复已有微信群会话时，用入站群名把标题改回真名 | — |
+| 6 | `wechat-no-outbound-swap` | `lib/gateway.js` | 微信出站不再偷偷把静态图换成另一张动图（两边看到的表情才对得上） | — |
+| 7 | `wechat-retitle-per-inbound` | `lib/gateway.js` | 每条微信入站都对一次标题（群名 / 好友备注迟到也能刷新） | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# wechat-inbound-groupname
+conversationName ?? payload?.groupName
+
+# wechat-dispatch-title
+const agent = await this.ensureSession({ channelId, chatType: first.chatType, targetId: first.targetId, title: first.chatType === 'private' ? first.nickname : String(first.title ?? '')
+
+# wechat-dispatchinner-title
+const chat = { channelId, chatType: first.chatType, targetId: first.targetId, title: first.chatType === 'private' ? first.nickname : String(first.title ?? '')
+
+# wechat-retitle-method
+async retitleWechatSession(row, chat) {
+
+# wechat-retitle-on-resume
+await this.retitleWechatSession(row, owner);
+
+# wechat-no-outbound-swap
+this.wechatConfig().stickerOutboundSwap === true
+
+# wechat-retitle-per-inbound
+[FS-WECHAT-TITLE] 每条入站都对一次标题
+
+```
+
+</details>
+
+## P14 · 朋友圈 —— dsh 出文案，鲸鱼只负责点发表（`--only moments`，2 处）
+
+另有整文件模块：`assets/moments.js` → 插件 `lib/`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `moments-import` | `lib/index.js` | index 引入朋友圈模块 | — |
+| 2 | `moments-wire` | `lib/index.js` | index 启动时挂上朋友圈发表（受 wechat.moments.enabled 控制） | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# moments-import
+// [FS-MOMENTS-IMPORT]
+
+# moments-wire
+// [FS-MOMENTS]
+
+```
+
+</details>
+
+## P15 · 微信里也能发语音 —— [语音] 标记 + 合成下发（`--only wechat-voice`，4 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `wechat-voice-signature` | `lib/voice.js` | 语音 —— voiceLines 认 canVoice：平台自己就能发语音时不走「发不了」分支 | — |
+| 2 | `wechat-voice-branch` | `lib/voice.js` | 语音 —— 「能不能发」的判据：QQ 或平台自己支持语音（微信走鲸鱼语音网关） | — |
+| 3 | `wechat-voice-comment` | `lib/voice.js` | 语音 —— 注释同步：微信也算能发 | — |
+| 4 | `wechat-voice-index` | `lib/index.js` | 微信 —— replyIsWechat 分支补语音指令（以前模型从来不知道能写 [语音] 段） | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# wechat-voice-signature
+canVoice = false }) {
+
+# wechat-voice-branch
+where === 'QQ' || canVoice === true
+
+# wechat-voice-comment
+QQ / 微信（canVoice）
+
+# wechat-voice-index
+[FS-WECHAT-VOICE]
+
+```
+
+</details>
+
+## P16 · 群名匹配归一化 —— 带空格 / 符号也能对上（`--only wechat-groupmatch`，1 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `wechat-group-match-normalize` | `lib/gateway.js` | 群白名单匹配归一化：@chatroom 后缀与纯数字群号视为同一个群 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# wechat-group-match-normalize
+cfg.groupAllowList.some((x) => norm(x) === id)
+
+```
+
+</details>
+
+## P17 · 面板看微信链路状态 + 一键拉起（`--only wechat-services`，2 处）
+
+另有整文件模块：`assets/wechat-services.js` → 插件 `lib/`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `wechat-services-import` | `lib/routes.js` | 微信服务 —— routes.js 引入服务开关路由 | — |
+| 2 | `wechat-services-dispatch` | `lib/routes.js` | 微信服务 —— routes.js 把 /channels/wechat-services 转给服务开关模块 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# wechat-services-import
+import { handleWechatServicesRoute }
+
+# wechat-services-dispatch
+handleWechatServicesRoute({ method, path, req, send
+
+```
+
+</details>
+
 ## P18 · 主动开口别复读 —— 守卫 6 小时 + 主动间隔 3 真实小时 + 理由扰动（`--only proactive-norepeat`，8 处）
 
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
@@ -872,9 +1075,399 @@ idleProactiveReason() {
 
 </details>
 
-## P34 · 微信群「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她（`--only addressing`，8 处）
+## P19 · 分享时带上画面与热评，别只丢标题（`--only share-talking`，8 处）
 
-另有整文件模块：`assets/addressing.js` → 插件 `lib/`（内容变了要同步升脚本里的版本戳，见维护约定）。
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `share-queue-args` | `lib/life.js` | queueShare 收下热评 / 画面 / 现成分享语 | — |
+| 2 | `share-reason-content` | `lib/life.js` | 分享理由带上热评、画面和她自己想好的那句话 | — |
+| 3 | `share-intent-caption` | `lib/life.js` | 分享意图存下现成分享语与热评，卡片后面那句话不再空 | — |
+| 4 | `share-browse-pass` | `lib/browse.js` | B站/通用浏览分享时把热评、画面、分享语一起传下去 | — |
+| 5 | `share-dy-shareline-watch` | `lib/douyin-browse.js` | 抖音 watch：[分享语] 单独取出来，别混进感受 | — |
+| 6 | `share-dy-result-watch` | `lib/douyin-browse.js` | 抖音 watch 结果带回 topComments 与 shareLine | — |
+| 7 | `share-dy-shareline-loop` | `lib/douyin-browse.js` | 抖音自动刷：同一套 shareLine 取法 | — |
+| 8 | `share-dy-result-loop` | `lib/douyin-browse.js` | 抖音自动刷结果也带回 topComments 与 shareLine | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# share-queue-args
+undefined
+
+# share-reason-content
+undefined
+
+# share-intent-caption
+undefined
+
+# share-browse-pass
+undefined
+
+# share-dy-shareline-watch
+undefined
+
+# share-dy-result-watch
+undefined
+
+# share-dy-shareline-loop
+undefined
+
+# share-dy-result-loop
+undefined
+
+```
+
+</details>
+
+## P20 · 微信连发几条短消息合并成一次发言（`--only wechat-consecutive`，3 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `wechat-consecutive-buffer` | `lib/gateway.js` | 微信入站：同人连发文字先在窗口内攒成一组，到点只决策一次 | — |
+| 2 | `wechat-consecutive-method` | `lib/gateway.js` | 微信入站：新增 bufferWechatText（连发合并窗口 + 合并后统一 decide + 记录条数） | — |
+| 3 | `wechat-consecutive-hint` | `lib/gateway.js` | 微信入站：合并多条时提示模型「每句都要接」，别只挑一句答 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# wechat-consecutive-buffer
+bufferWechatText(m, person, cfg)
+
+# wechat-consecutive-method
+bufferWechatText(m, person, cfg) {
+
+# wechat-consecutive-hint
+上面 ${batched} 句是连着发过来的
+
+```
+
+</details>
+
+## P21 · 带标签的表情写法在 QQ 侧被当文件名发出，改成正经图片写法（`--only sticker-tagged-img`，1 处）
+
+这一组的改动**不放在 `*-hunks.json` 里**，直接写在 `patch-fish-soul.mjs` 的 `patchStickerTaggedImg()` 内（`replaceOnce` / `replaceFunction`），逐处内容以脚本源码为准。
+
+涉及文件：—。
+
+## P22 · 两三个字的括号动作、看不懂的表情包不再单独发一条（`--only sticker-action`，4 处）
+
+这一组的改动**不放在 `*-hunks.json` 里**，直接写在 `patch-fish-soul.mjs` 的 `patchShortAction()` 内（`replaceOnce` / `replaceFunction`），逐处内容以脚本源码为准。
+
+涉及文件：—。
+
+## P23 · 内核压缩记账提示漏进正文时剥掉，只剩动作也不单发（`--only acp-strip`，2 处）
+
+这一组的改动**不放在 `*-hunks.json` 里**，直接写在 `patch-fish-soul.mjs` 的 `patchAcpStrip()` 内（`replaceOnce` / `replaceFunction`），逐处内容以脚本源码为准。
+
+涉及文件：—。
+
+## P24 · 语音 / 表情的发送概率统一走配置 —— 小数与百分比都认（`--only send-chance`，13 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `P24 frac` | `voice.js` | 概率归一化辅助 frac（0~1，不过 floor） | — |
+| 2 | `P24 voice-cfg` | `voice.js` | voiceConfig 新增 chance（默认 0.5） | — |
+| 3 | `P24 roll` | `voice.js` | voiceLines 每轮掷一次骰子（默认 50%，掷中记一笔供下轮判连发） | — |
+| 4 | `P24 cond` | `voice.js` | 发语音的条件加上骰子（点名要语音的例外） | — |
+| 5 | `P24 neg` | `voice.js` | 骰子没中时不再一刀切硬禁，只在上一轮刚发过语音时提醒别连发 | — |
+| 6 | `P24 state` | `voice.js` | 设置页状态带上 chance | — |
+| 7 | `P24 sticker-cfg` | `stickers.js` | stickerConfig 新增 sendChance（默认 0.15） | — |
+| 8 | `P24 sticker-fn` | `stickers.js` | 导出 stickerSendAllowed | — |
+| 9 | `P24 import` | `index.js` | index 引入 stickerSendAllowed | — |
+| 10 | `P24 wx` | `index.js` | 微信表情指令改成按概率给 | — |
+| 11 | `P24 wx-rule` | `index.js` | 骰子没中时微信规则明说别发表情（命中时上限 2→1） | — |
+| 12 | `P24 schema-voice` | `config-schema.js` | 配置项 voice.chance（默认 0.25） | — |
+| 13 | `P24 schema-sticker` | `config-schema.js` | 配置项 stickers.sendChance（默认 0.15） | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# P24 frac
+FS-SEND-CHANCE-NUM
+
+# P24 voice-cfg
+FS-SEND-CHANCE-VOICE-CFG
+
+# P24 roll
+FS-SEND-CHANCE-ROLL
+
+# P24 cond
+asked || (hit && (
+
+# P24 neg
+FS-SEND-CHANCE-NEG
+
+# P24 state
+chance: c.chance
+
+# P24 sticker-cfg
+FS-SEND-CHANCE-STICKER
+
+# P24 sticker-fn
+FS-SEND-CHANCE-STICKER-FN
+
+# P24 import
+stickerConfig, stickerSendAllowed } from './stickers.js'
+
+# P24 wx
+FS-SEND-CHANCE-WX
+
+# P24 wx-rule
+这轮先别发表情
+
+# P24 schema-voice
+FS-SEND-CHANCE-SCHEMA-VOICE
+
+# P24 schema-sticker
+FS-SEND-CHANCE-SCHEMA-STICKER
+
+```
+
+</details>
+
+## P25a · 群消息回复被投到私聊 —— 出站严格比对会话 id（`--only chatstrict`，1 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `undefined` | `gateway.js` | 群会话的 target 只认入站会话 id（targetId / conversationId / chatId）： | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# undefined
+undefined
+
+```
+
+</details>
+
+## P25b · 微信群里就地改群设定（接话 / 备注）（`--only wechat-groupset`，5 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `wechat-groupset-list` | `lib/routes-v09.js` | 群设置页列出微信群（群名 / 接话开关 / 群设定） | — |
+| 2 | `wechat-groupset-notekey` | `lib/routes-v09.js` | 群设定接口放行微信群的键 wechat:<群号>@chatroom | — |
+| 3 | `wechat-groupset-state` | `lib/routes-v09.js` | 群设置状态带上微信接话名单 | — |
+| 4 | `wechat-groupset-prompt` | `lib/behavior.js` | 微信群的群设定也注进提示词 | — |
+| 5 | `wechat-groupset-ui` | `lib/client.behavior.js` | 群设定卡片支持微信群的接话勾选 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# wechat-groupset-list
+[FS-WECHAT-GROUPSET-LIST]
+
+# wechat-groupset-notekey
+[FS-WECHAT-GROUPSET-NOTEKEY]
+
+# wechat-groupset-state
+[FS-WECHAT-GROUPSET-STATE]
+
+# wechat-groupset-prompt
+[FS-WECHAT-GROUPSET-PROMPT]
+
+# wechat-groupset-ui
+[FS-WECHAT-GROUPSET-UI]
+
+```
+
+</details>
+
+## P26 · 跨群同备注算同一个人 + 群列表就地改设定（`--only wechat-sameperson`，5 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `wechat-groupset-note` | `lib/routes.js` | 微信页群列表下发群设定（读 kv.group.notes 的 wechat:<群号>@chatroom） | — |
+| 2 | `wechat-groupset-note-ui` | `lib/client.wechat.js` | 微信页群列表每行可展开改群设定（失焦写 /groups/note） | — |
+| 3 | `wechat-groupset-note-row` | `lib/client.wechat.js` | 微信页群行渲染带上群设定入口与输入框 | — |
+| 4 | `wechat-sameperson-fn` | `lib/db.js` | 跨群同备注算同一个人：wxid 与纯数字 id 两种写法并到同一个 person | — |
+| 5 | `wechat-sameperson-join` | `lib/db.js` | 认人前先跑一次同备注归并 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# wechat-groupset-note
+[FS-WECHAT-GROUPDATE-API]
+
+# wechat-groupset-note-ui
+[FS-WECHAT-GROUPDATE-EDIT]
+
+# wechat-groupset-note-row
+[FS-WECHAT-GROUPDATE-ROW]
+
+# wechat-sameperson-fn
+[FS-WECHAT-SAMEONE-DEF]
+
+# wechat-sameperson-join
+[FS-WECHAT-SAMEONE-CALL]
+
+```
+
+</details>
+
+## P27 · 语音 / 表情门控 —— 段内标记都认，一轮只掷一次，点名要就豁免（`--only voice-sticker`，3 处）
+
+这一组的改动**不放在 `*-hunks.json` 里**，直接写在 `patch-fish-soul.mjs` 的 `patchVoiceStickerGate()` 内（`replaceOnce` / `replaceFunction`），逐处内容以脚本源码为准。
+
+涉及文件：`lib/gateway.js` / `lib/index.js`。
+
+## P28 · 点名要语音时必须真发（`--only voice-must`，1 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `voice-must-speak` | `lib/voice.js` | 语音 —— 点名要语音改成强指令：这一轮必须真写出 [语音]，不许以嗓子哑 / 不方便 / 在忙推脱；点名轮不再受 speak 配置与概率门控限制 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# voice-must-speak
+[FS-VOICE-MUST-SPEAK]
+
+```
+
+</details>
+
+## P29 · 语音链路埋点 —— 能查为什么这轮没发出去（`--only voice-trace`，6 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `voice-trace-vjs` | `lib/voice.js` | 语音取证埋点 —— voice.js 写本地 trace 日志（不写就永远只能靠猜断点在哪） | — |
+| 2 | `voice-trace-lines` | `lib/voice.js` | 语音取证埋点 —— voiceLines 每轮记 asked / ttsReady / 点名原文 | — |
+| 3 | `voice-trace-p28` | `lib/voice.js` | 语音取证埋点 —— P28 强指令真正下发时记一条 | — |
+| 4 | `voice-trace-gw-import` | `lib/gateway.js` | 语音取证埋点 —— gateway.js 引入同一套 trace | — |
+| 5 | `voice-trace-gw-scan` | `lib/gateway.js` | 语音取证埋点 —— 记下模型原文有没有 [语音]（入库前标记会被剔掉） | — |
+| 6 | `voice-trace-gw-tts` | `lib/gateway.js` | 语音取证埋点 —— 正则命中 / mood 是否拦 / TTS 出多少字节 / 失败原因 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# voice-trace-vjs
+[FS-VOICE-TRACE] 语音全链路取证埋点
+
+# voice-trace-lines
+[FS-VOICE-TRACE] 每轮先记一条
+
+# voice-trace-p28
+[FS-VOICE-TRACE] P28 强指令真的下发时记一条
+
+# voice-trace-gw-import
+[FS-VOICE-TRACE] 语音识别埋点
+
+# voice-trace-gw-scan
+[FS-VOICE-TRACE] 模型原文到底有没有
+
+# voice-trace-gw-tts
+[FS-VOICE-TRACE] 正则命中之后
+
+```
+
+</details>
+
+## P30 · 别把自己的语音当成对方发来的（`--only voice-noecho`，1 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `voice-noecho` | `gateway.js` | 语音段已合成 record 后，文字不得再进文字出站列表（同一句不再既发语音又发文字） | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# voice-noecho
+FS-VOICE-NO-ECHO
+
+```
+
+</details>
+
+## P31 · 不拿「嗓子哑」这类声音状态推脱（`--only voice-noself`，4 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `voice-noself-const` | `voice.js` | 新增 VOICE_SELF_BAN 常量：不许提嗓子 / 声音 / 哑 / 不方便说话 | — |
+| 2 | `voice-noself-p28` | `voice.js` | P28 点名要语音的强指令分支拼上禁提嗓子硬约束 | — |
+| 3 | `voice-noself-chance` | `voice.js` | 骰子命中允许发语音的分支拼上禁提嗓子硬约束 | — |
+| 4 | `voice-noself-cant` | `voice.js` | 发不了语音只能打字的分支拼上禁提嗓子硬约束 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# voice-noself-const
+FS-VOICE-NOSELF
+
+# voice-noself-p28
+VOICE_SELF_BAN_A
+
+# voice-noself-chance
+VOICE_SELF_BAN_B
+
+# voice-noself-cant
+VOICE_SELF_BAN_C
+
+```
+
+</details>
+
+## P32 · 上下文读不到就回捞持久存档，别静默空跑（`--only ctx-recall`，4 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `ctx-recall-import` | `lib/index.js` | 上下文兜底 —— index.js 引入 fs，为兜底日志落盘做准备 | — |
+| 2 | `ctx-recall-helper` | `lib/index.js` | 上下文兜底 —— 落盘日志助手（ctx-fallback.log） | — |
+| 3 | `ctx-recall-beginturn` | `lib/index.js` | 上下文兜底 —— 内存环形缓冲为空时从 chat-archive 回捞最近 12 句（不许静默空上下文） | — |
+| 4 | `ctx-recall-block` | `lib/index.js` | 上下文兜底 —— 每轮把最近 8 句原话注入瞬态块（不依赖内存、不依赖压缩摘要） | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# ctx-recall-import
+[FS-CTX-LOG] 上下文兜底日志落盘
+
+# ctx-recall-helper
+[FS-CTX-LOG] 上下文兜底的落盘日志
+
+# ctx-recall-beginturn
+[FS-CTX-RECALL] 内存里的「最近几句」只有进程内环形缓冲
+
+# ctx-recall-block
+[FS-CTX-RECENT-TURNS] 最近几轮原文
+
+```
+
+</details>
+
+## P33 · 上下文投影缓存自检并落日志（`--only ctx-selfcheck`，5 处）
+
+| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
+| --- | --- | --- | --- | --- |
+| 1 | `ctx-selfcheck-import` | `lib/index.js` | 投影缓存自检 —— index.js 补 statSync，体检要看缓存 mtime | — |
+| 2 | `ctx-selfcheck-fn` | `lib/index.js` | 投影缓存自检 —— 启动体检 + 每会话一次在位检查，问题逐条落盘（logs\projcache-selfcheck.log） | — |
+| 3 | `ctx-selfcheck-boot` | `lib/index.js` | 投影缓存自检 —— 网关起来后跑一次 boot 体检 | — |
+| 4 | `ctx-selfcheck-turn` | `lib/index.js` | 投影缓存自检 —— 每会话首次进轮次时检查缓存文件在位 | — |
+| 5 | `ctx-selfcheck-inject` | `lib/index.js` | 投影缓存自检 —— 每会话首次注入原话留痕，作为 P32 运行期证据 | — |
+
+<details><summary>锚点原文（marker）</summary>
+
+```text
+# ctx-selfcheck-import
+[FS-CTX-SELFCHECK] 投影缓存自检要看 mtime
+
+# ctx-selfcheck-fn
+[FS-CTX-SELFCHECK] 投影缓存只读自检
+
+# ctx-selfcheck-boot
+[FS-CTX-SELFCHECK] 启动即体检
+
+# ctx-selfcheck-turn
+[FS-CTX-SELFCHECK] 每会话一次
+
+# ctx-selfcheck-inject
+[FS-CTX-SELFCHECK] 每会话首次成功注入留一行痕
+
+```
+
+</details>
+
+## P34 · 群消息「这话冲谁说的」判定 —— 被点名通道 / 主动插话通道分开，@别人不再当成叫她（`--only addressing`，9 处）
 
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
 | --- | --- | --- | --- | --- |
@@ -886,6 +1479,7 @@ idleProactiveReason() {
 | 6 | `p34-gw5` | `lib/gateway.js` | P34 gateway.js：回复原因带证据 + 主动插话先绕开「在跟别人说话」/ 一问一答接力 + 群判定留痕 | — |
 | 7 | `p34-gw6` | `lib/gateway.js` | P34 gateway.js：新增 selfIdsOf / quickExchangeAt 两个判定辅助 | — |
 | 8 | `p34-gw7` | `lib/gateway.js` | P34 gateway.js：群判定留痕 / 插话让路的收尾小改 | — |
+| 9 | `p34-cooldown-seconds` | `lib/gateway-util.js` | P34 gateway-util.js：插话冷却支持秒（wechat.interject.cooldownSeconds 优先，600 秒 = 10 分钟） | — |
 
 <details><summary>锚点原文（marker）</summary>
 
@@ -914,6 +1508,9 @@ idleProactiveReason() {
 # p34-gw7
 [FS-ADDRESSING]
 
+# p34-cooldown-seconds
+[FS-ADDRESSING-COOLDOWN]
+
 ```
 
 </details>
@@ -934,7 +1531,30 @@ idleProactiveReason() {
 | P8 | 29 | 22 | 少 7 条（合并成功能项） |
 | P9 | 26 | — | 页面未覆盖该组 |
 | P10 | 11 | — | 页面未覆盖该组 |
+| P11 | 2 | — | 页面未覆盖该组 |
+| P12 | 5 | — | 页面未覆盖该组 |
+| P13 | 7 | — | 页面未覆盖该组 |
+| P14 | 3 | — | 页面未覆盖该组 |
+| P15 | 4 | — | 页面未覆盖该组 |
+| P16 | 1 | — | 页面未覆盖该组 |
+| P17 | 3 | — | 页面未覆盖该组 |
 | P18 | 8 | — | 页面未覆盖该组 |
+| P19 | 8 | — | 页面未覆盖该组 |
+| P20 | 3 | — | 页面未覆盖该组 |
+| P21 | 23 | — | 页面未覆盖该组 |
+| P22 | 23 | — | 页面未覆盖该组 |
+| P23 | 23 | — | 页面未覆盖该组 |
+| P24 | 13 | — | 页面未覆盖该组 |
+| P25a | 1 | — | 页面未覆盖该组 |
+| P25b | 5 | — | 页面未覆盖该组 |
+| P26 | 5 | — | 页面未覆盖该组 |
+| P27 | 23 | — | 页面未覆盖该组 |
+| P28 | 1 | — | 页面未覆盖该组 |
+| P29 | 6 | — | 页面未覆盖该组 |
+| P30 | 1 | — | 页面未覆盖该组 |
+| P31 | 4 | — | 页面未覆盖该组 |
+| P32 | 4 | — | 页面未覆盖该组 |
+| P33 | 5 | — | 页面未覆盖该组 |
 | P34 | 9 | — | 页面未覆盖该组 |
 
 页面上某一组显示「已打 N / M」，N 是按探针数出来的；锚点数以本文件为准。探针漏了某处时，页面会少报，但补丁器 `--check` 仍然会管到那一处。

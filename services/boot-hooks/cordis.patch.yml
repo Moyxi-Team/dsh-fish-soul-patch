@@ -1,4 +1,8 @@
 # This bundle's own patch layer: register the plugin body itself.
+# <DSH_ROOT> = your DSH config root, i.e. %USERPROFILE%\.dsh on Windows
+# (or %DSH_ROOT% when that variable is set). Replace it with the absolute
+# path on your machine and keep forward slashes, e.g.
+#   file:///C:/Users/<you>/.dsh/boot-hooks/boot-hooks.mjs
 - insert:
     - id: dsh-boot-hooks
-      name: "file:///C:/Users/Administrator/.dsh/boot-hooks/boot-hooks.mjs"
+      name: "file:///<DSH_ROOT>/boot-hooks/boot-hooks.mjs"

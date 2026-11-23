@@ -15,7 +15,8 @@ try {
   $OutputEncoding = [System.Text.Encoding]::UTF8
 } catch { }
 
-$root = 'C:\Users\Administrator\.dsh'
+# DSH root: %DSH_ROOT% if set, otherwise <user profile>\.dsh - keeps this repo machine-agnostic
+$root = if ($env:DSH_ROOT) { $env:DSH_ROOT } else { Join-Path $env:USERPROFILE '.dsh' }
 $log  = Join-Path $root 'fish-soul-patch-guard.log'
 $lock = Join-Path $root 'fish-soul-patch-guard.lock'
 

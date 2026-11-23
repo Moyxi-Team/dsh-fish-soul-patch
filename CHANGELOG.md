@@ -1,3 +1,21 @@
+## 未编号（仓库整理，2026-11-23）：补 LICENSE、脚本去硬编码、旧笔记并入本文件
+
+**背景**：仓库要给外人看/可能对外分发，但 `package.json` 声明 MIT 却没有 `LICENSE`，脚本里散着 `C:\Users\<用户名>\...` 这类本机绝对路径，`docs/` 下还留着两份 11-14 的手写笔记，跟现在的文档风格不搭。
+
+**改动**：
+- 新增根目录 `LICENSE`：标准 MIT 全文，版权行 `Copyright (c) 2026 Moyxi-Team`；`package.json` 的 `license` 字段本来就是 `MIT`，两者一致，未改。README 里「没有 LICENSE 文件」的说法改为指向 `LICENSE` 并标注 MIT。
+- `services/` 全部脚本与 `boot-hooks/boot-hooks.mjs` 的 DSH 根目录改成「环境变量优先，未设置回退」：`.ps1` 用 `$env:DSH_ROOT` → `$env:USERPROFILE\.dsh`；`.vbs` 用 `ExpandEnvironmentStrings("%DSH_ROOT%")` → `%USERPROFILE%\.dsh`；`boot-hooks.mjs` 用 `process.env.DSH_ROOT || path.join(os.homedir(), '.dsh')`。组件安装位置同样改成环境变量（`WECHATAGENT_ROOT` / `WHALEGIRL_ROOT` / `SNOWLUMA_ROOT` / `NODE_EXE`），默认值回退到用户目录下同名文件夹。`install-boot-hook.ps1` 的 `link:` specifier 改为按 `$root` 现算，不再是固定盘符。
+- `services/README.md` 第六节重写为「环境变量表 + 怎么设」，安装段落统一用 `$dsh` 变量；第八节的 MD5 对照补了一句：脚本改动后仓库版本与本机旧副本不再逐字节一致，重新覆盖复制一次即可。
+- `docs/` 下两份 11-14 的手写笔记（anti-template 与 voice-tone，各含 .md 与 .diff）删除。删前把两块核心内容并进本文件：P12 anti-template 补成完整条目（4 条根因、5 处锚点改动表、正则自测、验证、生效条件），voice-tone 条目由「详见 docs/...」改成内联的逐文件改动表 + 效果边界 + 生效条件。旧笔记无其它独有信息，删除后无内容损失。
+
+**已知未改**（需要重打补丁才能落地，不在本次范围）：
+- `assets/*-hunks.json` 的部分补丁载荷里仍嵌着日志/缓存目录常量（`~/.dsh/logs`、`~/.dsh/storages/session_projcache`、`WhaleLauncher` 的 `AppData` 缓存位置）。它们会被补丁脚本写进插件源码，改动等于改运行中的代码，须同步重打对应补丁组并重启 DSH。
+- `assets/wechat-services.js` 的 `WG_ROOT` 与 `patch-whalegirl.mjs` 的鲸鱼目录候选里保留了个别本机盘符路径作为兜底（`FISH_SOUL_WHALEGIRL_ROOT` / `--root` / `WHALEGIRL_ROOT` 优先）。去掉后未设该变量的机器会直接报「没找到 WhaleLauncher 安装目录」。
+
+**验证**：`node --check` 全过（`boot-hooks.mjs` / `patch-fish-soul.mjs` / `patch-whalegirl.mjs` / `tools/gen-patch-docs.mjs` / `audit-upstream.mjs`）；`services/` 下全部 `.ps1` 过 PowerShell Parser（0 错误）；`node tools/gen-patch-docs.mjs --check` 一致；README / docs / reports 内链逐条核对，无死链。
+
+**状态**：改动仍未 git 提交。
+
 ## 未编号（P5 dm 内升级，2026-11-17）：主动私信按类型找片「搜到即认类型」，整片不准
 
 **症状**：抖音主动私信挑了「萝莉 / 甜妹 / 二次元」，发出去的卡片文案里根本没有这几个词；或者「萝莉」这种词压根搜不出东西（词表里没有）。
@@ -190,6 +208,40 @@
 
 **状态**：lib 已生效（需重启 DSH 加载），补丁已固化（全量 149 处、漂移 0）。动图通道返回的是 `<ws>/_stickers/` 下的文件名而不是绝对路径，写测试脚本时别直接 `existsSync(file)`。
 
+## 未编号（P12 anti-template，2026-11-14）：主动说话别再「刚看到个」起头
+
+**为什么上一轮之后还有**：voice-tone 那轮只改了开口措辞与基线，没覆盖「主动说话」这条链路，根因四处：
+① `lib/gateway.js` 主动开口提示词只列了「刚刷到 / 刷到个 / 看到个」，漏了「刚看到个 / 刚看到一个」；
+② `lib/life.js` 分享由头写成「素材（不是让你复述这段…）」「你要把这个链接发给对方」，指令感太强，模型顺手用「刚看到个」交代来源；
+③ `lib/social.js` 的 `bannedOpening` 正则只认「刷到 / 看到一个 / 发现」，「刚看到个 / 看了个 / 瞅见 / 听说」全部漏检，犯规也没有兜底改写；
+④ `lib/behavior.js` 只有「别用括号写神态」「别客套」，没有一条明确禁止交代消息来源。
+
+**改了什么**（`P12 anti-template`，`assets/anti-template-hunks.json` 5 处锚点；重放 `node patch-fish-soul.mjs --only anti-template`）：
+
+| 目标 | 位置 | 改动 |
+| --- | --- | --- |
+| `lib/behavior.js` | 人格提示词（`[说话方式]` 之后） | 新增 `[别交代来源]`：不许用「刚看到 / 刚刷到 / 刚发现 / 刚听说 / 今天看到 / 最近刷到」起头讲看到的事，也不许交代消息从哪儿来 |
+| `lib/gateway.js` | 主动开口提示词（QQ / 微信 / B站 / 桌面） | 「别用…这类开头」换成开头三条死规矩：首句不许「刚/刚刚/刚才/今天/最近」+ 看到/刷到/发现/听说 打头；不许交代怎么知道的；不许把由头原句搬过来；并加正向示范（落到具体场景） |
+| `lib/gateway.js` | 抖音私信分享跟话 | 起手禁词扩到「刚看到 / 刚刷到 / 刷到个 / 看到一个 / 发了条 / 给你看个 / 分享个」，并明令别解释从哪儿翻出来的 |
+| `lib/life.js` | 分享由头 `reason` 模板 | 「素材 / 链接」改成中性描述，加「别用刚看到/刷到/看到/听说这类起头，直接从里面的细节说起」，顺手修掉混进提示词的多余引号 |
+| `lib/social.js` | `bannedOpening` 正则 | 扩到 `刚／刚刚／刚才／今天／最近 + 看到｜看见｜刷到｜发现｜听说｜瞅见｜瞄到` 与 `看了个｜看了段｜看到个｜看到段`；`openingClash` 兜底改写同步生效 |
+
+**正则自测**（`bannedOpening` 判主动开口首句）：
+
+```text
+BLOCK  刚看到个视频，笑死我了     BLOCK  刚看到一个挺离谱的
+BLOCK  看到你就想笑              BLOCK  刷到个猫
+BLOCK  我刚瞅见隔壁搬东西        BLOCK  听说他们要涨价了
+pass   楼下那家店关门了          pass   洗到一半没水了
+pass   今天下班早                pass   想吃冰的
+```
+
+**怎么验**：`node --check` 四个文件全部通过；锚点补丁在「备份原件」上重放，结果与运行库逐字节一致（behavior / gateway / life / social 四文件）；`node patch-fish-soul.mjs --check --only anti-template` → 已打过 5 处、漂移 0、失败 0。
+
+**生效**：改的是 `node_modules/dsh-fish-soul/lib/`，重启 DSH 才生效；上游升级 / 重装整包覆盖后重跑 `node patch-fish-soul.mjs` 即可重放（`tools/verify-install.mjs` 可体检版本一致性）。
+
+---
+
 ## 未编号（voice-tone，2026-11-14）：希希一开口就是「刚刷到个 xxx」
 
 **症状**：QQ 私聊主动开口、B站/抖音动态、抖音私信分享语，反复用「刚刷到个…」起手，模板腔。
@@ -198,10 +250,29 @@
 分享由头写死「你刚在 X 刷到一个视频《…》，你看完觉得：…」；她照壳填空，于是每条都从"刷到"起。另外 `memory` / `social_post`
 里存下的印象也带这层壳，回流进动态题材时再次强化。
 
-**改了什么**：8 处，详见 `docs/voice-tone-2026-11-14.md`（含 `docs/voice-tone-2026-11-14.diff`）。
+**改了什么**：6 个文件 8 处，逐文件明细见下表。
 要点：① 素材行改为中性「素材（信息流里的一条，你正在往下划）：」；② 由头改为「你当时的反应」，并明示禁用「刷到/看到/刚发现/给你分享」起手；
 ③ `social.js` 取出记忆时剥掉「我在 X 刷到《…》：」外壳；④ 新增 `bannedOpening()` 套话开头判定，动态侧命中即重写一次（硬校验）；
 ⑤ gateway 两处主动开口触发文案加禁用起手；⑥ `assets/douyin-proactive.js` 基线同步。
+
+逐文件：
+
+| 文件 | 位置 | 改动 |
+| --- | --- | --- |
+| `lib/browse.js` | `promptFor()` | 素材首行「你刚在 B站刷到一个视频：」→「素材（B站信息流里的一条，你正在往下划）：」；感受要求下新增反套话起手约束 |
+| `lib/douyin-browse.js` | `promptFor()` | 同上（抖音版） |
+| `lib/life.js` | `queueShare()` | 分享由头不再写「你刚在 X 刷到一个视频《…》，你看完觉得：…」，改为「素材…你当时的反应…」，明确禁用「刷到/看到/刚发现/给你分享」起手、禁止复述标题 |
+| `lib/life.js` | `runDream()` | `missedPending.reason` 要求写成具体话点，禁止「刷到个视频给他看」这类空壳 |
+| `lib/social.js` | `postPrompt()` | `mine` / `watched` 取出后剥掉「我在 X 刷到《…》：」这层壳，只留当时的印象；保留开头禁词表与「最近开头」展示 |
+| `lib/social.js` | `bannedOpening()` 新增 + `post()` | 新增套话开头判定（刚刷到 / 刷到个 / 刷到一个 / 看到一个 / 刚刷完…，允许前缀「我 / 刚才 / 今天 / 最近」）；命中与「撞最近开头」合并为一次重写，各只重写一次，避免吞动态 |
+| `lib/gateway.js` | `triggerProactive()` | 触发文案 `理由：` → `由头（仅供你想说什么，不要复述）：`，并加入「别用刚刷到 / 看到个 / 给你分享这类开头、别交代你怎么知道的、别搬由头原句」 |
+| `lib/gateway.js` | `triggerDouyinProactive()` | 抖音私信跟卡片那句加禁用起手，并把「就着这条视频本身说」落到「从被戳到的那一点说起」 |
+| `assets/douyin-proactive.js` | `draft()` | 基线已同步：视频说明不再出现「把刚刷到的一个视频单独发过去」，改为「这句话旁边会配一条视频」；新增禁用起手 |
+| `lib/index.js` | 聊天上下文注入块 | 标签「[你最近在 B站/抖音刷到的…]」→「看过的」，括号里补「别提你是怎么知道的」（标签本身也会被模型模仿成句型） |
+
+**效果边界**：动态侧有硬校验——`bannedOpening()` 命中即重写，第二次仍命中才放行，动态基本不会再以「刚刷到」开头；主动开口 / 分享语由会话模型写，属提示词级约束（无硬校验），靠「不再给成品壳 + 明示禁用起手」压低复发率，若仍复发，下一步在出站前加同款 `bannedOpening` 拦截重写。
+
+**生效条件**：改的是 `node_modules/dsh-fish-soul/lib/*`，需要重启 DSH（或插件重载）才生效。
 
 **状态**：lib 改动已生效于本机（需重启 DSH 加载）。**尚未**固化为 `*-hunks.json` 锚点补丁，上游升级重装会覆盖 lib，届时按 docs 重放。
 
@@ -715,7 +786,7 @@ node patch-fish-soul.mjs --only share   # 重跑应 0 改动（幂等）+ 冒烟
 
 ## 回滚
 
-1. 单组回滚：把 `lib/` 下对应文件从 `C:\Users\Administrator\.dsh\backup\fish-soul-patch-<时间戳>\` 拷回。
+1. 单组回滚：把 `lib/` 下对应文件从 `%DSH_ROOT%\backup\fish-soul-patch-<时间戳>\` 拷回。
 2. 关功能而不用回滚代码：设置 → 平台 → 抖音 里关掉「她主动找这些人聊」/ 主动开口里关掉「分享视频」。
 3. 插件自动更新后补丁会丢，重跑 `node patch-fish-soul.mjs` 即可（按锚点重新打，不会回退上游版本）。
 
@@ -762,7 +833,7 @@ node patch-fish-soul.mjs --only share   # 重跑应 0 改动（幂等）+ 冒烟
 status 200
 top keys ok,masterQqUin,qq,bili,douyin,wechat,sessions
 wechat.masterTakeover = true
-wechat.masterSession  = { masterId: "853200206", expectedWorkspace: "C:\Users\Administrator\.dsh\fish-soul\workspace", reason: "还没有「微信·嘉新（主人）」这条会话…" }
+wechat.masterSession  = { masterId: "853200206", expectedWorkspace: "%DSH_ROOT%\fish-soul\workspace", reason: "还没有「微信·嘉新（主人）」这条会话…" }
 wechat.sticker / wechat.interject 字段齐全
 ```
 

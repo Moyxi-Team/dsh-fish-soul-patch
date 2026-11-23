@@ -6,74 +6,49 @@
  * 而这条链路的两处补丁在鲸鱼安装目录里。鲸鱼一更新，整个 src/http/routes/bridge.js 与
  * bridge/app.py 会被换回官方版，微信就退化成「只有鲸鲸、没有希希」，所以这两处必须能一键重放。
  *
- * 六组补丁（都幂等、都按标记判定，标记在就不会重复插）：
+ * 补丁清单（W1–W22 共 21 组；W8 已不存在，编号不重排，免得跟历史日志对不上）：
  *
- *   W1 bridge-forward：微信入站转发给 dsh-fish-soul
- *        src/http/routes/bridge.js 插两段（标记 WHALE-DSH-FORWARD）
- *        ① helpers 段 —— 读 data/dsh-forward.json + 入站字段映射 + 极简 POST JSON
- *        ② hook 段 —— /webhook/wechat 里在 gateway.handleInbound 之前把消息投给 dsh 的
- *           11233/fish-soul/wechat/inbound，然后一律返回 action:'none'（桥不开口，鲸鲸不插嘴）
- *        只对带文字正文的入站转发（纯图/表情转过去 dsh 也接不上话）；dsh 没在跑也不回退给鲸鲸。
- *
- *   W2 app-outbound：给 dsh 的微信出站开本地口
- *        bridge/app.py 的 BridgeRuntime.start() 里在「已启动」日志前调
- *        outbound_api.bind(self) / start()，监听 127.0.0.1:8899/outbound（标记 WHALE-DSH-OUTBOUND）
- *        丢了这段，dsh 想得出话也发不出去——鲸鱼只有手，出口在这里。端口占用只记日志。
- *
- *   W3 probe-clean：清掉编码探测残留的「鲸」，别让出站单会话永久堵死
- *        bridge/bg_sender.py 的 send() 里，输入框非空时原本只打日志就 return
- *        input_not_empty —— 探测字留在框里，这个会话从此一条也发不出去。
- *        改成：确认是探测残留（_PROBE_TEXTS）先调 _clear_composer 清空，
- *        复查干净继续发送，清不干净才拒发（标记 WHALE-PROBE-CLEAN）。替换式，非插入式。
- *
- *   W5 residue-clean：点了发送但没生效时别把正文留成草稿，否则该会话永久发不出
- *        bridge/bg_sender.py 的 send() 两段（标记 WHALE-RESIDUE-CLEAN）
- *        W5a 尾部：点完发送按钮后输入框还留着本条正文，以前直接报 residue_left 收工，
- *            正文变草稿，下一条立刻 input_not_empty —— 群里表现就是「希希不理人」。
- *            现在按框内内容分流：空（UIA 慢一拍）算已发；是本条正文先清框再重打重发一次；
- *            是别人打的字才照旧 residue_left。
- *        W5b 入口：输入框残留文本正好等于本条待发正文时，认成「上轮没发出去的正文」
- *            清掉继续发，而不是当用户草稿拒发（dirty）。
- *
- *   W6 outbound-image：dsh 发图 / 发表情时桥里真把图贴出去（标记 WHALE-OUTBOUND-IMAGE）
- *        a) bridge/outbound_image.py 整份来自 assets/whalegirl/outbound_image.py（文件丢了就补回）；
- *        b) bridge/outbound_api.py 的 bind() 里调 outbound_image.attach(bridge)；
- *        c) bridge/sticker_transport.py 发送抛异常时留一行日志（标记 WHALE-STICKER-LOG）。
- *        缺 a/b 时 outbound_api 那句 bridge.send_outbound_image(...) 必然 AttributeError，
- *        微信端表现是「图片、表情一条也发不出，只回 failed:image:AttributeError」。
- *
- *   W12 voice-chatfallback：私聊语音不再一上来就 local:no-chat（标记 WHALE-VOICE-CHATFALLBACK）
- *        bridge/voice_mixin.py 的 prepare() 里，前台 uia_driver.open_chat 切不过去（大概率是
- *        Windows 前台锁 / 微信窗口被盖住）时原本直接 return ''，调用方只能 fail('local:no-chat')。
- *        现场群聊能发、私聊必挂就是这个原因——群窗口恰好在前面时 open_chat 才成功。
- *        改成前台失败后走 bg_sender.open_chat 的后台通道（正是桥发文字用的那条，已验证能切私聊），
- *        两路都失手才放弃。替换式。
- *
- *   W13 chat-canonical：显示名 / 内核哈希标识统一反查回真实会话 id（标记 WHALE-CHAT-CANONICAL）
- *        bridge/outbound_api.py 的 deliver() 直接把 payload 里的 target 当会话名用。dsh 有时给过来的
- *        是 UI 显示名，甚至内核哈希标识（形如 #597fdc6d(19字)），桥比对当前会话就对不上，报
- *        chat-mismatch 把图、表情、语音一并挡掉。新增 _canonical_target()：先认 wxid / 群 id，
- *        再剥掉「微信·」「(主人)」「(19字)」「#597fdc6d」这些装饰，按 remark / nick_name / 群名反查，
- *        查到就把 target 换成 wxid、chat 换成备注名；查不到原样往下走，不新增失败分支。
- *
- *   W14 image-confirm-latest：图发出去了别误判成「没确认到」（标记 WHALE-IMAGE-CONFIRM-LATEST）
- *        bridge/sticker_transport.py 的 confirm_delivery() 超时前只按基线 seq 找新消息，微信写库慢
- *        一拍或草稿没清就返回 'no new outgoing media message confirmed'，于是重发、报错，用户看到
- *        「表情没发出去」。改成到点前先回读本地消息库最新一条（_latest_delivery_row），出站媒体
- *        确实是本条就判已发；否则维持原判定。
- *
- *   W17 wechat-name-squash：会话名比对前先剥零宽字符（标记 FS-WX-INVIS）
- *        bridge/sticker_transport.py、bg_sender.py、account_mixin.py 三处：微信备注里常夹
- *        零宽字符（U+200B），肉眼同名但字符串不等，精确匹配恒失手。新增 _squash_name() /
- *        clean_shown_name() 归一再比。
- *
- *   W18 moments-external：朋友圈文案由 dsh 出、鲸鱼只负责「点发表」（标记 WHALE-MOMENTS-EXTERNAL）
- *        a) src/services/momentsPublisher.js 新增 queueExternal()：跳过鲸鱼的模型生成，
- *           把外部文案直接压进队列（manual，不占鲸鱼自己的每日额度），仍走 claim / complete 通道；
- *        b) src/http/routes/moments.js 新增 POST /api/moments/publish-external：
- *           body { text, emotion, withImage }，成功返回 { ok:true, job }。
- *        缺这两段时 dsh 侧 publishUrl（127.0.0.1:8787/api/moments/publish-external）只会拿到 404，
- *        moments.log 里就是一条条 publish -> 404，朋友圈永远发不出去。
+ *   W1  forward      bridge.js 插两段（WHALE-DSH-FORWARD）：入站 webhook 在 gateway.handleInbound
+ *                    之前把带正文的微信消息投给 dsh 的 11233/fish-soul/wechat/inbound，之后一律
+ *                    返回 action:'none'（桥自己不开口；dsh 没在跑也不回退给鲸鲸）。
+ *   W2  outbound     bridge/app.py 的 BridgeRuntime.start() 里调 outbound_api.bind/start()，
+ *                    监听 127.0.0.1:8899/outbound（WHALE-DSH-OUTBOUND）——鲸鱼只有手，出口在这。
+ *   W3  probe        bg_sender.send() 输入框非空时，确认是探测残留（_PROBE_TEXTS）先清框再发，
+ *                    清不干净才拒发（WHALE-PROBE-CLEAN）；否则探测字留在框里，该会话永久堵死。
+ *   W4  voicelocal   桥的语音发送加 audio 形参，发送路径切到「桥内本地录音」。
+ *   W5  residue      bg_sender.send() 两段（WHALE-RESIDUE-CLEAN）：W5a 点完发送按钮后框里还留着
+ *                    本条正文，按框内内容分流（空 = UIA 慢一拍算已发；是本条先清框再重打重发；
+ *                    是别人打的字才照旧 residue_left）；W5b 入口残留文本正好等于待发正文时，
+ *                    认成「上轮没发出去的正文」清掉继续发，而不是当用户草稿拒发。
+ *   W6  image        outbound_image.py 整份投放（assets/whalegirl/outbound_image.py）
+ *                    + outbound_api.bind() 里 attach + sticker_transport 异常留日志
+ *                    （WHALE-OUTBOUND-IMAGE）；缺了它图片、表情一条也发不出。
+ *   W7  chatname     入站 payload 带上会话名（群名 / 好友备注），群和私聊都带。
+ *   W9  uifallback   微信图片取不到时改走右键复制取图，并短暂置前窗口，
+ *                    不再靠界面「碰运气找气泡」。
+ *   W10 mediafix     表情包识别失败先重试一次（更长超时）；仍失败给占位提示并禁止编造画面，
+ *                    不再「发了表情她一声不吭」。
+ *   W11 wxsquash     会话名比对前先剥零宽字符（FS-WX-INVIS）：sticker_transport / bg_sender /
+ *                    account_mixin 三处新增 _squash_name() / clean_shown_name() 归一再比。
+ *   W12 voicechat    私聊语音前台切不过去时走 bg_sender.open_chat 的后台通道，
+ *                    不再一上来就 fail('local:no-chat')（WHALE-VOICE-CHATFALLBACK）。
+ *   W13 chatcanon    deliver() 新增 _canonical_target()：剥掉「微信·」「(主人)」「(19字)」
+ *                    「#xxxxxx」这类装饰，按 remark / nick_name / 群名反查回真实 wxid
+ *                    （WHALE-CHAT-CANONICAL），查不到原样往下走。
+ *   W14 imgconfirm   confirm_delivery() 到点前先回读本地消息库最新一条，出站媒体确是本条就
+ *                    判已发，别把已经发出去的图判成「未确认」（WHALE-IMAGE-CONFIRM-LATEST）。
+ *   W15 chatexact    名称反查只做精确相等（容忍零宽差异），删掉 shown in name / name in shown
+ *                    两条子串判定，避免「嘉新」命中「嘉新的妈妈」把私聊发错人。
+ *   W16 aliasremark  account_mixin 的备注匹配同时认原始名与剥零宽后的名字，
+ *                    避免候选名对不上 UIA 会话行导致 local:no-chat。
+ *   W17 voicedevcap  私聊语音「发出去了但是空的」：voice_guard.py 整份投放 + 采集设备守卫。
+ *   W18 moments      momentsPublisher.queueExternal() 跳过鲸鱼自己的模型生成、不占其每日额度，
+ *                    routes/moments.js 新增 POST /api/moments/publish-external
+ *                    （WHALE-MOMENTS-EXTERNAL）；缺了它 dsh 侧只会拿到 404。
+ *   W19 chatstrict   群回复误投私聊：会话定位只认主名，出站严格比对会话 id。
+ *   W20 voiceid      语音只认会话 id，不允许群成员名冒充群会话。
+ *   W21 imgfgretry   抢不到前台不再整张丢图：置前重试 3 次，hwnd 有效且可见就继续发。
+ *   W22 voicefg      让「按住说话」真的落在微信上，并且不再假报「已发出」。
  *
  * 三态判定（与 patch-fish-soul.mjs 同一套思路）：
  *   ALREADY 目标文件里已有标记        → 不动
@@ -81,15 +56,12 @@
  *   DRIFT   锚点找不到 / 出现多次      → 停手报错，交给人更新锚点（鲸鱼大改版才会这样）
  *
  * 用法：
- *   node patch-whalegirl.mjs                  # 自动找鲸鱼目录（E:\ruanjian\WhaleGirl 等候选）
- *   node patch-whalegirl.mjs --root <目录>     # 指定鲸鱼安装目录（含 src/ 与 bridge/）
- *   node patch-whalegirl.mjs --check          # 只报告状态，不改文件
- *   node patch-whalegirl.mjs --only forward   # 只跑 W1（forward / outbound / probe / voicelocal / residue / image
- *                                             / chatname / uifallback / mediafix / wxsquash
- *                                             / voicechat / chatcanon / imgconfirm）
- *   node patch-whalegirl.mjs --json           # 结尾多打一段机器可读汇总
- *
- * 改完鲸鱼必须重启才生效：8787（node server.js）与 python 桥（8899/outbound 由它开）。
+ *   node patch-whalegirl.mjs                   # 自动探测鲸鱼安装目录
+ *   node patch-whalegirl.mjs --root <目录>      # 指定安装目录（需含 src/ 与 bridge/）
+ *   node patch-whalegirl.mjs --check           # 只报告状态，不改文件
+ *   node patch-whalegirl.mjs --only forward    # 只跑某一组，名字见下表
+ *   node patch-whalegirl.mjs --json            # 结尾多打一段机器可读汇总
+ *   （环境变量 WHALEGIRL_ROOT 等同 --root）
  * 注意：本脚本只改运行目录，鲸鱼自己重装/更新时会再次覆盖——所以更新完再跑一次本脚本。
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
