@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: c3040d704551dfa25d47107616a7e32f_78574960e6d011f19db6525400638852
-    ReservedCode1: TgYzWysN6KrNWcIRIPgMun316euSCY+I7CQY/32dIsBXd+mjglvrAa3aI5Lqood+oe9YR0L4l1VIxiPCghCEWiro+gZIdCc+FgxqVQyFUgvMpAWHRPEfg4OWsFfvx1fBqVwWVXtcCSnT/MTAyCDW66NXGQoVIYjuLr8l6qT6s/jfn35swmu7LCTQRE8=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: c3040d704551dfa25d47107616a7e32f_78574960e6d011f19db6525400638852
-    ReservedCode2: TgYzWysN6KrNWcIRIPgMun316euSCY+I7CQY/32dIsBXd+mjglvrAa3aI5Lqood+oe9YR0L4l1VIxiPCghCEWiro+gZIdCc+FgxqVQyFUgvMpAWHRPEfg4OWsFfvx1fBqVwWVXtcCSnT/MTAyCDW66NXGQoVIYjuLr8l6qT6s/jfn35swmu7LCTQRE8=
----
-
 # 上游兼容性核查（自动生成）
 
 - 核查时间：2026-11-23
@@ -191,4 +180,3 @@ AIGC:
 **结论**：需要更新锚点：15 处的上游代码改版了，补丁本身没被上游吸收。
 
 > 说明：`可退役` = 上游自己已经做完了，这类补丁不必再维护、也不必跟版本；`仍需` = 上游还没有，补丁继续用；`漂移` = 上游改了这段代码但没实现同样功能，需要按新版更新锚点。
-*（内容由AI生成，仅供参考）*
