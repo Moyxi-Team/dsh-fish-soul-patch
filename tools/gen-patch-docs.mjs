@@ -224,6 +224,7 @@ for (const g of GROUPS) {
   w(`## ${g.tag} · ${esc(g.label)}（\`--only ${g.only}\`，${arr.length} 处）`);
   w();
   if (g.whole) w(`另有整文件模块：${[].concat(g.whole).map((x) => `\`assets/${x}\``).join(' / ')} → 插件 \`lib/\`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。\n`);
+  if (g.tag === 'P8') w('判定口径：`client.wechat.js` 落地后还会被别的组（群设定那两处）继续打锚点，所以 `--check` 不拿模板逐字比，而是把仓库里所有以它为目标的重放到模板上，再与安装文件比对 —— 一致判 `ALREADY`，不一致按 `DRIFT` 真实计入汇总。\n');
   w('| # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |');
   w('| --- | --- | --- | --- | --- |');
   arr.forEach((h, i) => {

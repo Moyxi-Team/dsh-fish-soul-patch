@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: c3040d704551dfa25d47107616a7e32f_76509cace6d011f1bfe1525400dc9a98
-    ReservedCode1: 4GddykRz9KR/GXiWfFTlIyNmCyjLqcmwCgrqDBFVfSxwbW4d2yprhZtWhVCN+EfiDV4lF7kF6QtThLDchsZhga0JLEOpF2OOmxHy0018MBA6m5wF8xBMLYq/20XFXZgsx+tHtc+MjQE4O9pBpeJ86gT3+pxZu4mB883O6YYaCUjAUlZQLV+CHXIO/Es=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: c3040d704551dfa25d47107616a7e32f_76509cace6d011f1bfe1525400dc9a98
-    ReservedCode2: 4GddykRz9KR/GXiWfFTlIyNmCyjLqcmwCgrqDBFVfSxwbW4d2yprhZtWhVCN+EfiDV4lF7kF6QtThLDchsZhga0JLEOpF2OOmxHy0018MBA6m5wF8xBMLYq/20XFXZgsx+tHtc+MjQE4O9pBpeJ86gT3+pxZu4mB883O6YYaCUjAUlZQLV+CHXIO/Es=
----
-
 # dsh-fish-soul-patch
 
 给 DSH 插件 [dsh-fish-soul](https://github.com/Britneycode/dsh-fish-soul) 打补丁的仓库：**不放上游源码**，只放「改哪一处、改成什么」的锚点数据和补丁脚本。一条命令把修好后的行为重新打回插件，上游升级后可以原样重放。
@@ -116,10 +105,12 @@ node patch-fish-soul.mjs --root "D:\somewhere\node_modules\dsh-fish-soul"
 `--check` 最后一行汇总形如：
 
 ```text
-结果：改了 0 处，已打过 256 处，上游已实现 / 自动退役 2 段，漂移 0 处，失败 0 处
+结果：改了 0 处，已打过 257 处，上游已实现 / 自动退役 2 段，漂移 0 处，失败 0 处
 ```
 
 数字随上游版本与你本机的已打状态变化，**健康的标准是「漂移 0、失败 0」**。
+
+**整文件投放的组怎么判**：这类模块（`client.wechat.js` 等）投下去之后，还会被别的组接着打锚点，所以不能只跟仓库模板逐字比。`--check` 的做法是「等价重放」——把仓库里所有以该文件为目标的锚点重放到模板上，得到「装完应该长什么样」，再与安装目录里的实际文件比对：一致判 `ALREADY`，不一致就真的计入 `漂移`。所以「漂移 0」是覆盖这些整文件模块的。
 
 ## 补丁清单（P 系列，35 组）
 
@@ -322,4 +313,3 @@ services/                  # Windows 自启与守护脚本存档（DSH 根目录
 
 - 上游插件：[Britneycode/dsh-fish-soul](https://github.com/Britneycode/dsh-fish-soul)（MIT）。本仓库不含上游源码，只提供补丁数据与脚本；使用与分发上游代码请遵循上游许可。
 - 本仓库以 [LICENSE](LICENSE) 发布：标准 **MIT** 许可证全文，版权行 `Copyright (c) 2026 Moyxi-Team`；`package.json` 的 `license` 字段同为 `MIT`，两者一致。
-*（内容由AI生成，仅供参考）*

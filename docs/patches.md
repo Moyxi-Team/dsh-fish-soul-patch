@@ -468,6 +468,8 @@ if (replyIsWechat) {
 
 另有整文件模块：`assets/client.wechat.js` → 插件 `lib/`（channels.wechat.js 落到 lib/channels/；内容变了要同步升脚本里的版本戳，见维护约定）。
 
+判定口径：`client.wechat.js` 落地后还会被别的组（群设定那两处）继续打锚点，所以 `--check` 不拿模板逐字比，而是把仓库里所有以它为目标的重放到模板上，再与安装文件比对 —— 一致判 `ALREADY`，不一致按 `DRIFT` 真实计入汇总。
+
 | # | 锚点名 | 文件 | 改了什么 | 上游接管判定 |
 | --- | --- | --- | --- | --- |
 | 1 | `W27` | `lib/config-schema.js` | config-schema：新增 wechat 配置块（含表情动图两项） | — |

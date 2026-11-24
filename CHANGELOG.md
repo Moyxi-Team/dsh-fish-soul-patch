@@ -1,3 +1,33 @@
+## 未编号（2026-11-24）：补上 `--check` 的整文件盲点、清掉 AI 标注残留
+
+**症状**：`--check` 常年报「漂移 0、失败 0」，但 P8（`wechat-pane`）的整文件投放这一支其实只打印一句「会写 `lib/client.wechat.js`」，从没给 `drifted` 加 1 —— `lib/client.wechat.js` 这一处等于游离在漂移统计之外。另外几份文档头部还挂着 AI 生成声明的元数据块，尾部挂着一到两行「内容由 AI 生成，仅供参考」尾注。
+
+**根因**：
+1. P8 判的是「安装目录里的文件是否与仓库模板 `assets/client.wechat.js` 逐字相同」。可这个文件投下去之后，还会被别的组继续打锚点（`assets/wechat-sameperson-hunks.json` 的群设定两处），于是装过的机器永远「不一致」；既不敢判漂移（会误报），就退化成了只打印不计数的死胡同。
+2. 文档里那套 AI 生成声明是历史编辑时手工贴上去的，两个生成器（`audit-upstream.mjs`、`tools/gen-patch-docs.mjs`）都不产出这些字样，所以重生成也不会自己消失。
+
+**改动**：
+
+| 位置 | 改了什么 |
+| --- | --- |
+| `patch-fish-soul.mjs` · 新增 `replayClientWechat()` | 扫 `assets/*.json`，把所有以 `lib/client.wechat.js` 为目标的锚点重放到模板上（按模板换行风格 `fit`，逐条扫到不动点，不依赖组的执行顺序），得到「装完应该长什么样」；同时回传在模板里对不上的锚点，供报错时说清楚 |
+| `patch-fish-soul.mjs` · `patchWechatPane()` | 判定改成三档：①与模板逐字一致 → `ALREADY`；②与「模板 + 后续锚点重放结果」一致 → `ALREADY`（新增）；③都对不上 → `--check` 下 `drifted += 1` 并按 `DRIFT` 报出（原来的盲点）。非 `--check` 重写前先备份原件，写入内容优先用重放结果，避免把别的组已打进去的改动擦掉；重放有对不上的锚点时才退回纯模板，交给后续组按 `new` 认领 |
+| `README.md` | `--check` 汇总示例的「已打过」由 256 改为实测的 257；补一段「整文件投放的组怎么判」，说明漂移 0 已覆盖整文件模块 |
+| `tools/gen-patch-docs.mjs` | 生成 P8 段时多写一行判定口径说明（只对 P8 生效，其余整文件组不套用这句话）；`docs/patches.md` 随之重生成 |
+| `reports/upstream-compatibility.md` | 删掉头部 AI 生成声明元数据块（原 1–11 行）与尾部一行 AI 生成说明 |
+| `README.md` / `CHANGELOG.md` / `docs/patches.md` | 同样清掉头尾 AI 生成声明（此前手工清理未提交，本次一并确认） |
+
+**验证**（实测，非推断）：
+- `node --check`：`patch-fish-soul.mjs` / `patch-whalegirl.mjs` / `tools/gen-patch-docs.mjs` / `audit-upstream.mjs` 全 rc=0。
+- `node patch-fish-soul.mjs --check` → `改了 0 处，已打过 257 处，上游已实现 / 自动退役 2 段，漂移 0 处，失败 0 处`；P8 那行现在打的是「与重放结果一致（模板 + 后续 2 处锚点），跳过」。当前安装状态（模板 + P26 叠加）没有被误报成漂移。
+- 反向验证（拷副本到临时目录，`--only wechat-pane`）：把 `lib/client.wechat.js` 改一个字符 → `漂移 1 处`；把该文件移走 → 同样 `漂移 1 处`。证明这一支现在真的会计数。
+- `node patch-whalegirl.mjs --check` → W1–W22 全部跳过、W19 已存在 37 处，漂移 0、失败 0。
+- `node tools/gen-patch-docs.mjs --check` → `docs/patches.md` 与 JSON 一致（233 处锚点）。
+- 全仓 `git grep` 扫 AI 生成声明相关字样（元数据块键名、生成说明、`Label` / `Reserved Code` / `Producer ID` / `Propagator ID` 等）→ 无残留（跟踪文件 91 个）。
+- `node audit-upstream.mjs --out <临时文件>` 重生成，与清理后的 `reports/upstream-compatibility.md` 逐行比对：只差首行「核查时间」（生成器按当天写）。
+
+**状态**：改动仍未 git 提交（只改工作区）。
+
 ## 未编号（仓库整理，2026-11-23）：补 LICENSE、脚本去硬编码、旧笔记并入本文件
 
 **背景**：仓库要给外人看/可能对外分发，但 `package.json` 声明 MIT 却没有 `LICENSE`，脚本里散着 `C:\Users\<用户名>\...` 这类本机绝对路径，`docs/` 下还留着两份 11-14 的手写笔记，跟现在的文档风格不搭。

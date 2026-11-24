@@ -1019,6 +1019,59 @@ function patchWechat() {
 	patchHunks({ tag: 'P7 wechat', label: '微信通道认人 + 聊天存档桥接 + 黑话共桶', jsonName: 'wechat-hunks.json' });
 }
 
+/**
+ * 把仓库里**所有以 lib/client.wechat.js 为目标的锚点**重放到模板上，得到「装完应该长什么样」。
+ *
+ * 为什么需要：P8 是整文件投放，但同一个文件后面还会被别的组继续打锚点（群设定 / 同人认人等）。
+ * 只跟模板逐字比，装过后续组的机器永远「不一致」——那既不能判漂移（会误报），也不能只打印一句
+ * 了事（就是盲点）。这些锚点互不重叠、谁也不依赖谁，所以逐条扫到不动点即可，跟组的执行顺序无关。
+ *
+ * @param {string} templateText 仓库模板 assets/client.wechat.js 的内容
+ * @returns {{text: string, applied: number, pending: string[]}} pending = 连模板里都找不到 old 的锚点 id
+ */
+function replayClientWechat(templateText) {
+	const want = 'lib/client.wechat.js';
+	const hunks = [];
+	for (const name of readdirSync(join(HERE, 'assets'))) {
+		if (!name.endsWith('.json')) continue;
+		let data;
+		try {
+			data = JSON.parse(readFileSync(join(HERE, 'assets', name), 'utf8').replace(/^\uFEFF/, ''));
+		} catch {
+			continue; // 坏 JSON 交给 patchHunks 去报，这里只做判定
+		}
+		const list = Array.isArray(data) ? data : Array.isArray(data && data.hunks) ? data.hunks : [];
+		for (const h of list) {
+			if (!h || typeof h.old !== 'string' || typeof h.new !== 'string') continue;
+			const rel = String(h.file ?? '').replace(/\\/g, '/');
+			if (rel !== want && !rel.endsWith('/' + want)) continue;
+			hunks.push(h);
+		}
+	}
+	let text = templateText;
+	let left = hunks;
+	let applied = 0;
+	for (let round = 0; round < 8 && left.length > 0; round += 1) {
+		const next = [];
+		let moved = false;
+		for (const h of left) {
+			const useCrlf = text.includes('\r\n');
+			const oldS = fit(h.old.replace(/\r\n/g, '\n'), useCrlf);
+			const newS = fit(h.new.replace(/\r\n/g, '\n'), useCrlf);
+			if (text.split(oldS).length !== 2) {
+				next.push(h); // 还没到它 / 锚点根本不匹配，留到下一轮或报 pending
+				continue;
+			}
+			text = text.replace(oldS, newS);
+			applied += 1;
+			moved = true;
+		}
+		left = next;
+		if (!moved) break;
+	}
+	return { text, applied, pending: left.map((h) => String(h.id ?? h.title ?? '?')) };
+}
+
 // ───────────────────────────── P8：平台 → 微信设置页 ─────────────────────────────
 
 /**
@@ -1036,6 +1089,12 @@ function patchWechat() {
  *
  * 为什么要动表情：微信自己发的表情消息（wechat_sticker）只认 GIF —— 静态图发过去一定不动。
  * soul 这边能控的只有「挑图时挑哪一张」，所以给了「先发动图 / 只发动图 / 不过滤」三档。
+ *
+ * ⚠️ 检查口径（2026-11-24 修）：lib/client.wechat.js 落地之后，还会被**别的组**接着打锚点
+ * （如 assets/wechat-sameperson-hunks.json 里「群设定」那两处）。以前这里只拿仓库模板逐字比，
+ * 装过其它组之后永远「不一致」，--check 就只打印一句「会写 lib/client.wechat.js」且**不计入漂移**，
+ * 于是「漂移 0」覆盖不到这一处。现在改成等价重放：把仓库里所有以该文件为目标的锚点重放到模板上，
+ * 得到「装完应该长什么样」再比 —— 一致就判已打过，不一致才真计漂移。
  */
 function patchWechatPane() {
 	log('\n[P8 wechat-pane] 平台 → 微信设置页 + 表情只发动图');
@@ -1048,18 +1107,36 @@ function patchWechatPane() {
 		return;
 	}
 	const body = readFileSync(tpl, 'utf8');
-	if (existsSync(target) && sameText(readFileSync(target, 'utf8'), body)) {
+	const now = existsSync(target) ? readFileSync(target, 'utf8') : '';
+	// 等价判定：模板 + 后续组打在同一个文件上的锚点 = 安装目录里该有的样子
+	const replay = replayClientWechat(body);
+	const pendingNote = replay.pending.length > 0 ? `；另有 ${replay.pending.length} 处锚点在模板里对不上：${replay.pending.join(' / ')}` : '';
+	if (now !== '' && sameText(now, body)) {
 		skipped += 1;
 		note('P8 wechat-pane', 'ALREADY', 'lib/client.wechat.js 已是当前版本');
 		log('  · lib/client.wechat.js 已是最新，跳过');
+	} else if (now !== '' && sameText(now, replay.text)) {
+		skipped += 1;
+		note('P8 wechat-pane', 'ALREADY', `lib/client.wechat.js 与「模板 + 后续 ${replay.applied} 处锚点」的重放结果逐字一致`);
+		log(`  · lib/client.wechat.js 与重放结果一致（模板 + 后续 ${replay.applied} 处锚点），跳过`);
 	} else if (CHECK) {
-		log('  [check] 会写 lib/client.wechat.js');
-		note('P8 wechat-pane', 'DRIFT', '[check] 待写 lib/client.wechat.js');
+		drifted += 1;
+		const why = now === '' ? '安装目录缺 lib/client.wechat.js（整文件待写）' : '与「模板 + 后续锚点」的重放结果不一致（整文件待重写）';
+		note('P8 wechat-pane', 'DRIFT', `[check] ${why}${pendingNote}`);
+		log(`  [check] 会${now === '' ? '写' : '重写'} lib/client.wechat.js —— ${why}${pendingNote}`);
 	} else {
-		writeFileSync(target, body, 'utf8');
+		// 锚点全都能对上就写「模板 + 后续锚点」，免得把别的组已经打进去的东西擦掉；
+		// 有对不上的锚点则退回纯模板，交给后续组按自己的锚点重打（它们认 new 内容，不会重复打）。
+		const out = replay.pending.length === 0 ? replay.text : body;
+		if (now !== '') {
+			mkdirSync(backupDir, { recursive: true });
+			const bak = join(backupDir, 'client.wechat.js');
+			if (!existsSync(bak)) copyFileSync(target, bak);
+		}
+		writeFileSync(target, out, 'utf8');
 		changed += 1;
-		note('P8 wechat-pane', 'PATCHED', '新增 lib/client.wechat.js');
-		log('  ✓ 新增 lib/client.wechat.js');
+		note('P8 wechat-pane', 'PATCHED', now === '' ? '新增 lib/client.wechat.js' : '重写 lib/client.wechat.js（与重放结果不一致）');
+		log(`  ✓ ${now === '' ? '新增' : '重写'} lib/client.wechat.js`);
 	}
 	patchHunks({ tag: 'P8 wechat-pane', label: '平台 → 微信设置页 + 微信表情只发动图', jsonName: 'wechat-pane-hunks.json' });
 }
