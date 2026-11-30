@@ -1,7 +1,7 @@
 # 上游兼容性核查（自动生成）
 
-- 核查时间：2026-11-23
-- 核查对象：`dsh-fish-soul@0.18.22`（npm 最新版）
+- 核查时间：2026-11-30
+- 核查对象：`dsh-fish-soul@0.19.15`（npm 最新版）
 - 生成方式：`node audit-upstream.mjs`（GitHub Actions 每周自动跑一次并提交本文件）
 
 ## 分组结论
@@ -9,14 +9,14 @@
 | 组 | 处 | 可退役 | 仍需 | 漂移 | 结论 |
 | --- | --- | --- | --- | --- | --- |
 | P1 meme | 1 | 0 | 1 | 0 | 🟡 继续用 |
-| P2 douyin | 6 | 0 | 6 | 0 | 🟡 继续用 |
-| P3 remount | 3 | 1 | 2 | 0 | 🟡 继续用 |
+| P2 douyin | 6 | 0 | 4 | 2 | 🔴 要更新锚点 |
+| P3 remount | 3 | 1 | 1 | 1 | 🔴 要更新锚点 |
 | P4 plugins | 6 | 0 | 6 | 0 | 🟡 继续用 |
-| P5 dm | 26 | 0 | 21 | 5 | 🔴 要更新锚点 |
+| P5 dm | 26 | 0 | 17 | 9 | 🔴 要更新锚点 |
 | P6 share | 9 | 9 | 0 | 0 | 🟢 整组可退役 |
-| P7 wechat | 26 | 0 | 22 | 4 | 🔴 要更新锚点 |
+| P7 wechat | 26 | 0 | 13 | 13 | 🔴 要更新锚点 |
 | P8 wechat-pane | 28 | 0 | 25 | 3 | 🔴 要更新锚点 |
-| P9 wechat-transport | 26 | 0 | 25 | 1 | 🔴 要更新锚点 |
+| P9 wechat-transport | 26 | 0 | 24 | 2 | 🔴 要更新锚点 |
 | P10 wechat-master | 11 | 0 | 11 | 0 | 🟡 继续用 |
 | P34 addressing | 10 | 0 | 8 | 2 | 🔴 要更新锚点 |
 
@@ -26,13 +26,13 @@
 | --- | --- | --- | --- | --- |
 | P1 meme | 借 dsh-meme 的只读取图服务 | `meme-bridge` | 🟡 仍需 | 上游仍未接入 dsh-meme |
 | P2 douyin | 评论区状态按可见性判定（折叠态不再误判为已打开） | `douyin-comment-visible` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P2 douyin | 作品详情页只走 note/video 直链 + 点右侧「评论(n)」Tab | `douyin-note-tab` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P2 douyin | 作品详情页只走 note/video 直链 + 点右侧「评论(n)」Tab | `douyin-note-tab` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P2 douyin | note 页先点右侧「评论(n)」Tab 再找评论图标 | `douyin-note-tab-click` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P2 douyin | 回复只在可见评论条目里找并用真实鼠标点击 | `douyin-reply-visible` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P2 douyin | BGM 挑歌先滤掉非歌曲条目（0.15.32：配乐不确认就不发布，不再硬兜底） | `douyin-music-trace` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P2 douyin | BGM 挑歌先滤掉非歌曲条目（0.15.32：配乐不确认就不发布，不再硬兜底） | `douyin-music-trace` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P2 douyin | douyin-social.js 文件头加补丁标记 | `douyin-social-header` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P3 remount | 自家会话每条消息补挂人格段（热更新后人格卡 + 记忆块不再掉线） | `index-remount-our-session` | 🟢 可退役 | 上游已自己修好（{"present":"mountSectionsFor(payload?.agent);"}） |
-| P3 remount | sectionsMounted 从 Set 改 Map（换 ctx 才重挂，同一 ctx 不重复注册） | `index-remount-map` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P3 remount | sectionsMounted 从 Set 改 Map（换 ctx 才重挂，同一 ctx 不重复注册） | `index-remount-map` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P3 remount | sectionsMounted 换成 Map 后，登记改成 set(id, ctx)（原来 Set 的 add 在 Map 上会 TypeError） | `index-remount-set` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P4 plugins | 系统设置多一个「个人插件」子页 | `client-system-plugins-tab` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P4 plugins | 个人插件（dsh-fish-soul 补丁）清单 | `client-installed-plugins-pane` | 🟡 仍需 | 锚点在，补丁仍有效 |
@@ -43,8 +43,8 @@
 | P5 dm | import 主动私信模块 | `dm-social-import` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | 加 maybeDm / dmNow / dmCandidates，status 带 dm | `dm-social-methods` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | 自走层 tick 里问一次要不要主动发 | `dm-index-tick` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
-| P5 dm | 抖音主动私信：把人格卡全文递给 DouyinSocial | `dm-persona-soul` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P5 dm | config-platforms.js：配置 schema 加 dm（同一个人一天几次 / 同一个人隔几小时 / 选中的名单） | `dm-schema` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P5 dm | 抖音主动私信：把人格卡全文递给 DouyinSocial | `dm-persona-soul` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
+| P5 dm | config-platforms.js：配置 schema 加 dm（同一个人一天几次 / 同一个人隔几小时 / 选中的名单） | `dm-schema` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | 设置页状态回显 dm（含候选名单与已选人） | `dm-state` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | 保存设置带 dm（含 targets 校验） | `dm-save` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | 新路由 /douyin/dm-candidates 与 /douyin/dm-now | `dm-now-route` | 🟡 仍需 | 锚点在，补丁仍有效 |
@@ -59,11 +59,11 @@
 | P5 dm | sendReply：主动私信那一轮允许回抖音（forceDouyin） | `gw-dm-session-reply` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | sendReply：她这轮不说话时回置 douyinSilent | `gw-dm-session-silent` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | sendReply：她只发了表情没说话时，主动私信那轮记成静默 | `gw-dm-session-quiet` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P5 dm | sendReply：抖音分支把「发出去没」记到 st（主动私信要判断） | `gw-dm-session-send` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P5 dm | sendReply：抖音分支把「发出去没」记到 st（主动私信要判断） | `gw-dm-session-send` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | DouyinSocial 记住 sayViaSession（没接上就退回插件自己发） | `dm-session-social-field` | 🟡 仍需 | 锚点是前序补丁 dm-http-social 写进去的（上游本无这段），跟着前序补丁走，不单独判漂移 |
 | P5 dm | index.js 把 gateway.triggerDouyinProactive 接到 DouyinSocial.sayViaSession | `dm-session-wire` | 🟡 仍需 | 锚点是前序补丁 dm-persona-soul 写进去的（上游本无这段），跟着前序补丁走，不单独判漂移 |
 | P5 dm | gateway：这轮没有任何文字产出（也没图）时置 douyinSilent 并记一条 silent，堵住无痕吞字 | `gw-dm-say-silent` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P5 dm | sendReply：抖音会话发出去的私信也记一条 recent（source=life） | `gw-dm-trace-life` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P5 dm | sendReply：抖音会话发出去的私信也记一条 recent（source=life） | `gw-dm-trace-life` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | 设置页「最近发过」每条标出来源（srcLabel） | `dm-ui-src` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | 主动私信实现（整文件 douyin-proactive.js） | `dm-proactive-file` | 🟡 仍需 | 上游无 lib/douyin-proactive.js，本仓库新增文件仍需要 |
 | P6 share | douyin-social.js：引入 shareBrowsedVideo（刷到的视频也发卡片） | `share-social-import` | 🟢 可退役 | 上游已自己修好（{"present":"share.intent."} @ lib/life.js） |
@@ -84,23 +84,23 @@
 | P7 wechat | gateway-util：通道种类识别加微信（wechat-private / wechat-group） | `W07` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P7 wechat | gateway-util：微信私聊 / 微信群的中文名、群聊判定、群主归一口径 | `W08` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P7 wechat | gateway：微信私聊 / 微信群不并进 QQ 会话（两侧通道各自独立，只共享人格与记忆） | `W09` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | index.js：引入微信认人 API | `W10` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | index.js：微信通道取人 / 群 id（兼容 wechat-private: 老写法） | `W11` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P7 wechat | index.js：引入微信认人 API | `W10` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
+| P7 wechat | index.js：微信通道取人 / 群 id（兼容 wechat-private: 老写法） | `W11` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P7 wechat | index.js：插件重启重建会话时按平台认人（微信走别名表，不再当 QQ 号查） | `W12` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P7 wechat | index.js：入站消息按微信渠道认人（没登记就建 person + 补登记别名） | `W13` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P7 wechat | life：主动开口的冷却 / 配额把微信算独立平台 | `W14` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P7 wechat | 聊天存档接口：新增 /chat-archive/recent 与 /chat-archive/append，白名单放行微信通道 | `W15` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | slang：引入微信 / QQ 认人 API | `W16` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P7 wechat | slang：引入微信 / QQ 认人 API | `W16` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P7 wechat | slang：私聊跨渠道共桶（同一个人的微信私聊与 QQ 私聊共用黑话 / 表达） | `W17` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P7 wechat | slang：读取时按共桶取，取不到再回退原通道键 | `W18` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | slang：学到的东西写进共桶 | `W19` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | slang：手动合并写进共桶 | `W20` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | slang：外部导入写进共桶 | `W21` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | soul-memory：记忆卡片 / 联系人清单的通道种类认得出微信（wechat-private / wechat-group，不再记成 qq-private） | `W22` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P7 wechat | slang：学到的东西写进共桶 | `W19` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
+| P7 wechat | slang：手动合并写进共桶 | `W20` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
+| P7 wechat | slang：外部导入写进共桶 | `W21` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
+| P7 wechat | soul-memory：记忆卡片 / 联系人清单的通道种类认得出微信（wechat-private / wechat-group，不再记成 qq-private） | `W22` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P7 wechat | 微信出站表情挑选结果落日志（[表情:] 到底挑到没挑到，对着日志能看见） | `W23` | 🟡 仍需 | 锚点是前序补丁 W25、W26 写进去的（上游本无这段），跟着前序补丁走，不单独判漂移 |
 | P7 wechat | 微信回复规则变量（replyIsWechat） | `W24` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | 微信回复规则整段（分条 / [表情:] 走 dsh-meme 图库 / 防被带跑 / 上网） | `W25` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P7 wechat | 微信出站不再丢段：一轮里多条 assistant/message 按 id 累积（以前是覆盖，只剩最后一条） | `W26` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P7 wechat | 微信回复规则整段（分条 / [表情:] 走 dsh-meme 图库 / 防被带跑 / 上网） | `W25` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
+| P7 wechat | 微信出站不再丢段：一轮里多条 assistant/message 按 id 累积（以前是覆盖，只剩最后一条） | `W26` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P8 wechat-pane | config-schema：新增 wechat 配置块（含表情动图两项） | `W27` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P8 wechat-pane | gateway：新增 wechatStickerPrefs()（读微信表情动图偏好） | `W28` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P8 wechat-pane | gateway：微信出站按描述挑表情时透传动图偏好 | `W29` | 🟡 仍需 | 锚点是前序补丁 W25 写进去的（上游本无这段），跟着前序补丁走，不单独判漂移 |
@@ -129,7 +129,7 @@
 | P8 wechat-pane | routes：新增 GET /channels/wechat-groups（微信设置页群名单可视化） | `W52` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P8 wechat-pane | 微信配置项补 allFriends / mentionOnly / stickerOutboundSwap（以前存进 JSON 会被 schema 剥掉） | `wechat-pane-parity-schema` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P8 wechat-pane | 微信设置页状态回显 allFriends / mentionOnly / stickerOutboundSwap（以前永远显示关） | `wechat-pane-parity-state` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
-| P9 wechat-transport | ChatGateway 构造参数加 wechat 通道 | `wechat-transport-gateway-01` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P9 wechat-transport | ChatGateway 构造参数加 wechat 通道 | `wechat-transport-gateway-01` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P9 wechat-transport | this.wechat 存下微信通道 | `wechat-transport-gateway-02` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P9 wechat-transport | Outbox 选通道：声明 self 并按 channel_id 取通道 | `wechat-transport-gateway-03` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P9 wechat-transport | Outbox 通道 shim：connected / send 走 channelFor | `wechat-transport-gateway-04` | 🟡 仍需 | 锚点在，补丁仍有效 |
@@ -177,6 +177,6 @@
 | P34 addressing | P34 gateway-util.js：插话冷却支持秒（wechat.interject.cooldownSeconds 优先，600 秒 = 10 分钟） | `p34-cooldown-seconds` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P34 addressing | 群消息「这话冲谁说的」判定模块（整文件 lib/addressing.js） | `p34-file` | 🟡 仍需 | 上游无 lib/addressing.js，本仓库新增文件仍需要 |
 
-**结论**：需要更新锚点：15 处的上游代码改版了，补丁本身没被上游吸收。
+**结论**：需要更新锚点：32 处的上游代码改版了，补丁本身没被上游吸收。
 
 > 说明：`可退役` = 上游自己已经做完了，这类补丁不必再维护、也不必跟版本；`仍需` = 上游还没有，补丁继续用；`漂移` = 上游改了这段代码但没实现同样功能，需要按新版更新锚点。
