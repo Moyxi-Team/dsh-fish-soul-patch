@@ -1,7 +1,7 @@
 # 上游兼容性核查（自动生成）
 
-- 核查时间：2026-12-07
-- 核查对象：`dsh-fish-soul@0.19.38`（npm 最新版）
+- 核查时间：2026-12-14
+- 核查对象：`dsh-fish-soul@0.19.55`（npm 最新版）
 - 生成方式：`node audit-upstream.mjs`（GitHub Actions 每周自动跑一次并提交本文件）
 
 ## 分组结论
@@ -12,10 +12,10 @@
 | P2 douyin | 6 | 0 | 3 | 3 | 🔴 要更新锚点 |
 | P3 remount | 3 | 1 | 1 | 1 | 🔴 要更新锚点 |
 | P4 plugins | 6 | 0 | 6 | 0 | 🟡 继续用 |
-| P5 dm | 26 | 0 | 16 | 10 | 🔴 要更新锚点 |
+| P5 dm | 26 | 0 | 14 | 12 | 🔴 要更新锚点 |
 | P6 share | 9 | 9 | 0 | 0 | 🟢 整组可退役 |
 | P7 wechat | 26 | 0 | 13 | 13 | 🔴 要更新锚点 |
-| P8 wechat-pane | 28 | 0 | 24 | 4 | 🔴 要更新锚点 |
+| P8 wechat-pane | 28 | 0 | 23 | 5 | 🔴 要更新锚点 |
 | P9 wechat-transport | 26 | 0 | 24 | 2 | 🔴 要更新锚点 |
 | P10 wechat-master | 11 | 0 | 11 | 0 | 🟡 继续用 |
 | P34 addressing | 10 | 0 | 8 | 2 | 🔴 要更新锚点 |
@@ -49,7 +49,7 @@
 | P5 dm | 保存设置带 dm（含 targets 校验） | `dm-save` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | 新路由 /douyin/dm-candidates 与 /douyin/dm-now | `dm-now-route` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | 表单初值加 dmPerDay/dmCoolHours | `dm-form` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P5 dm | 取出 dm 状态 + 勾选名单的本地状态 | `dm-vars` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P5 dm | 取出 dm 状态 + 勾选名单的本地状态 | `dm-vars` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | 保存时带上 dm（含 targets） | `dm-saveui` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | 设置页加「主动私信」分组（拉名单 / 点选人 / 一天几次 / 隔几小时） | `dm-ui` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | 纯 HTTP 客户端补 selfProfile / collection / userPosts（分享视频按类型挑作品要用） | `dm-http-client` | 🟡 仍需 | 锚点在，补丁仍有效 |
@@ -57,7 +57,7 @@
 | P5 dm | 实例化 DouyinSocial 时传入 douyinHttp | `dm-http-index` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | gateway：加 triggerDouyinProactive（主动私信走会话，发送交给上游 sendDouyin） | `gw-dm-session-methods` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | sendReply：主动私信那一轮允许回抖音（forceDouyin） | `gw-dm-session-reply` | 🟡 仍需 | 锚点在，补丁仍有效 |
-| P5 dm | sendReply：她这轮不说话时回置 douyinSilent | `gw-dm-session-silent` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P5 dm | sendReply：她这轮不说话时回置 douyinSilent | `gw-dm-session-silent` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | sendReply：她只发了表情没说话时，主动私信那轮记成静默 | `gw-dm-session-quiet` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P5 dm | sendReply：抖音分支把「发出去没」记到 st（主动私信要判断） | `gw-dm-session-send` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P5 dm | DouyinSocial 记住 sayViaSession（没接上就退回插件自己发） | `dm-session-social-field` | 🟡 仍需 | 锚点是前序补丁 dm-http-social 写进去的（上游本无这段），跟着前序补丁走，不单独判漂移 |
@@ -121,7 +121,7 @@
 | P8 wechat-pane | client：页签短名与子页签加「微信」 | `W46` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P8 wechat-pane | 平台页签里加「微信」 | `W46b` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P8 wechat-pane | client：微信子页签也走 channels 轮询 | `W47` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
-| P8 wechat-pane | client：微信子页签渲染 WechatPane | `W48` | 🟡 仍需 | 锚点在，补丁仍有效 |
+| P8 wechat-pane | client：微信子页签渲染 WechatPane | `W48` | 🔴 漂移 | 锚点找不到、上游也没修 → 需要按新版更新锚点 |
 | P8 wechat-pane | stickers：微信要动图时直接借 dsh-meme 图库（不再先挑本地收藏） | `W49` | 🟡 仍需 | 锚点是前序补丁 meme-bridge 写进去的（上游本无这段），跟着前序补丁走，不单独判漂移 |
 | P8 wechat-pane | stickers：加 stageMemeGif（图库 gif 落一份到 _stickers） | `W50` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P8 wechat-pane | stickers：面板清单忽略 meme-*.gif | `W51` | 🟡 仍需 | 锚点在，补丁仍有效 |
@@ -177,6 +177,6 @@
 | P34 addressing | P34 gateway-util.js：插话冷却支持秒（wechat.interject.cooldownSeconds 优先，600 秒 = 10 分钟） | `p34-cooldown-seconds` | 🟡 仍需 | 锚点在，补丁仍有效 |
 | P34 addressing | 群消息「这话冲谁说的」判定模块（整文件 lib/addressing.js） | `p34-file` | 🟡 仍需 | 上游无 lib/addressing.js，本仓库新增文件仍需要 |
 
-**结论**：需要更新锚点：35 处的上游代码改版了，补丁本身没被上游吸收。
+**结论**：需要更新锚点：38 处的上游代码改版了，补丁本身没被上游吸收。
 
 > 说明：`可退役` = 上游自己已经做完了，这类补丁不必再维护、也不必跟版本；`仍需` = 上游还没有，补丁继续用；`漂移` = 上游改了这段代码但没实现同样功能，需要按新版更新锚点。
