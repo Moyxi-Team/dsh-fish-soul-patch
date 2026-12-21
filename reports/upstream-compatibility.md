@@ -1,7 +1,7 @@
 # 上游兼容性核查（自动生成）
 
-- 核查时间：2026-12-14
-- 核查对象：`dsh-fish-soul@0.19.55`（npm 最新版）
+- 核查时间：2026-12-21
+- 核查对象：`dsh-fish-soul@0.19.61`（npm 最新版）
 - 生成方式：`node audit-upstream.mjs`（GitHub Actions 每周自动跑一次并提交本文件）
 
 ## 分组结论
